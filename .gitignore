@@ -1,0 +1,75 @@
+
+# ==========================================
+# BankFlow - Git Exclusion Rules
+# ==========================================
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.pem
+*.key
+*.pfx
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache and build files
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Testing and code quality
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# VS Code and IDE configuration
+.vscode/
+*.code-workspace
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Generated datasets
+data/generated/
+data/raw/
+data/processed/
+
+# Spark and Delta Lake
+spark-warehouse/
+metastore_db/
+derby.log
+checkpoints/
+*.parquet
+_delta_log/
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+temp/
+
+# Infrastructure state
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.example.tfvars
+
+# Local Power BI cache
+**/.pbi/cache.abf
+**/.pbi/localSettings.json

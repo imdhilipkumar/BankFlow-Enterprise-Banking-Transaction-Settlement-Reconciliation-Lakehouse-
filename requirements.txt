@@ -1,0 +1,19 @@
+﻿# BankFlow - Initial Python Dependencies
+
+# Synthetic data generation
+faker
+
+# Data processing
+pandas
+numpy
+
+# Environment configuration
+python-dotenv
+
+# Database connectivity
+sqlalchemy
+pyodbc
+
+# Testing and code quality
+pytest
+ruff
