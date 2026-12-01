@@ -1,0 +1,53 @@
+{
+  "project_name": "BankFlow",
+  "random_seed": 42,
+  "locale": "en_IN",
+  "currency": "INR",
+  "storage_timezone": "UTC",
+  "business_timezone": "Asia/Kolkata",
+
+  "date_range": {
+    "start_date": "2026-01-01",
+    "end_date": "2026-11-30"
+  },
+
+  "active_profile": "development",
+
+  "profiles": {
+    "development": {
+      "customers": 100,
+      "accounts": 150,
+      "payment_providers": 4,
+      "fee_configurations": 32,
+      "transactions": 1000,
+      "payment_events": 3000,
+      "settlement_batches": "derived",
+      "max_settlements": 1500,
+      "transaction_adjustments": 50
+    },
+    "integration": {
+      "customers": 1000,
+      "accounts": 1500,
+      "payment_providers": 4,
+      "fee_configurations": 32,
+      "transactions": 10000,
+      "payment_events": 30000,
+      "settlement_batches": "derived",
+      "max_settlements": 15000,
+      "transaction_adjustments": 500
+    },
+    "production_scale": {
+      "customers": 10000,
+      "accounts": 15000,
+      "payment_providers": 4,
+      "fee_configurations": 32,
+      "transactions": 100000,
+      "payment_events": 300000,
+      "settlement_batches": "derived",
+      "max_settlements": 150000,
+      "transaction_adjustments": 5000
+    }
+  },
+
+  "output_directory": "data/generated"
+}

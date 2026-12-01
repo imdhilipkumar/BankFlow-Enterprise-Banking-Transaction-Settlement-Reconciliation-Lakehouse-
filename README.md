@@ -25,6 +25,7 @@
 - [Solution Architecture](#solution-architecture)
 - [Technology Stack](#technology-stack)
 - [Source Data Model](#source-data-model)
+- [Synthetic Data Generation](#synthetic-data-generation)
 - [Medallion Architecture](#medallion-architecture)
 - [Financial Reconciliation Engine](#financial-reconciliation-engine)
 - [Incremental Data Processing](#incremental-data-processing)
@@ -41,6 +42,7 @@
 - [Performance and Cost Management](#performance-and-cost-management)
 - [Reporting and Analytics](#reporting-and-analytics)
 - [Project Scope and Limitations](#project-scope-and-limitations)
+- [Documentation](#documentation)
 - [Author](#author)
 - [License](#license)
 
@@ -56,7 +58,7 @@ BankFlow aims to consolidate these datasets into an auditable data platform that
 
 The solution follows a batch-first implementation strategy, with near-real-time streaming capabilities planned as an extension.
 
-> **Project Status:** Under active development. The architecture and engineering capabilities described in this README represent the intended solution. Implementation results, test evidence and performance measurements will be added as milestones are completed.
+> **Project Status (December 1, 2026):** Day 1 and Day 2 local implementation and validation are complete; Day 2 repository finalization is pending. Nine source contracts, 5,890 baseline records and 130 controlled exception cases have been validated. All four validators passed. Azure deployment, ADF ingestion, distributed reconciliation and streaming remain planned. The architecture below represents the target solution.
 
 ## Business Problem
 
@@ -222,7 +224,7 @@ flowchart TD
 
 ## Source Data Model
 
-The planned source model contains nine core banking datasets.
+The source model contains nine defined and validated banking datasets. Local SQL DDL is prepared for customers, accounts, transactions and fee configurations; deployment to Azure SQL is pending.
 
 | Dataset                 | Grain                          | Business Purpose                          |
 | ----------------------- | ------------------------------ | ----------------------------------------- |
@@ -261,23 +263,47 @@ The fee configuration relationship represents a logical historical join based on
 
 Unmatched settlement records will be retained for investigation rather than silently discarded.
 
-### Synthetic Data Targets
+## Synthetic Data Generation
 
-| Dataset                    | Planned Volume |
-| -------------------------- | -------------: |
-| Customers                  |         10,000 |
-| Accounts                   |         15,000 |
-| Payment providers          |              4 |
-| Fee configuration versions |          30-50 |
-| Transactions               |        100,000 |
-| Payment events             |        300,000 |
-| Settlement lines           |  Up to 150,000 |
-| Settlement batches         |        200-500 |
-| Transaction adjustments    |          5,000 |
+The implemented Python generators use Faker, seed 42, INR integer minor units (paise), UTC timestamps and Asia/Kolkata business time. Historical fees use Decimal with ROUND_HALF_UP. Configuration is stored in `config/generator_config.json`.
 
-Development will begin with small deterministic test fixtures before scaling to larger datasets.
+| Dataset                    | Development (actual) | Integration (configured) | Production-scale (configured) |
+| -------------------------- | -------------------: | -----------------------: | ----------------------------: |
+| Customers                  |                  100 |                    1,000 |                        10,000 |
+| Accounts                   |                  150 |                    1,500 |                        15,000 |
+| Payment providers          |                    4 |                        4 |                             4 |
+| Fee configurations         |                   32 |                       32 |                            32 |
+| Transactions               |                1,000 |                   10,000 |                       100,000 |
+| Payment events             |                3,000 |                   30,000 |                       300,000 |
+| Settlements                |                  896 |             Up to 15,000 |                 Up to 150,000 |
+| Settlement batches         |                  658 |                  Derived |                       Derived |
+| Transaction adjustments    |                   50 |                      500 |                         5,000 |
+| **Total baseline records** |            **5,890** |               Not tested |                    Not tested |
 
-All datasets will be synthetic and generated using reproducible random seeds.
+The development settlement ceiling is 1,500. Batch counts are derived from provider, settlement date and currency rather than the original fixed planning target of 200–500 batches. The master generator currently supports the development profile only.
+
+Eight individual generators and `generate_all.py` produce the baseline. CSV staging files for Azure SQL are stored under `data/generated/sql/`; settlement CSVs under `csv/`; payment events and adjustments under `json/`; simulated API responses under `api/` (all relative to `data/generated/`). No live API or cloud ingestion is required for local execution.
+
+### Controlled Financial Exceptions
+
+`config/exception_config.json` controls `src/generators/generate_exceptions.py`.
+
+| Scenario              |   Cases |
+| --------------------- | ------: |
+| Under-settlement      |      20 |
+| Over-settlement       |      15 |
+| Missing settlement    |      20 |
+| Duplicate settlement  |      15 |
+| Partial settlement    |      20 |
+| Late settlement       |      15 |
+| Fee mismatch          |      10 |
+| Unexpected settlement |       5 |
+| Batch total mismatch  |      10 |
+| **Total**             | **130** |
+
+The clean baseline is preserved. Exception CSVs contain 896 settlement rows and 648 batch headers. Ground truth contains 120 transaction cases and 10 batch cases, stored separately under `data/generated/exceptions/expected/`. These expected results are test evidence, not pipeline input. Partial and late scenarios use scenario-specific evaluation timestamps.
+
+See [Synthetic Data Generation](docs/data_generation.md) for details.
 
 ## Medallion Architecture
 
@@ -548,6 +574,26 @@ Settlement lines will be aggregated before joining to transaction-level records 
 
 ## Data Quality and Reliability
 
+### Implemented Local Validation
+
+Four independent validators read exported datasets and check structural, relational, financial, temporal and exception integrity. The master runner collects exit codes and durations, exports a JSON report and returns a non-zero exit code on failure.
+
+| Validator              | Status         | Local execution time |
+| ---------------------- | -------------- | -------------------: |
+| validate_schemas.py    | PASSED         |                0.56s |
+| validate_datasets.py   | PASSED         |                1.11s |
+| validate_financials.py | PASSED         |                0.40s |
+| validate_exceptions.py | PASSED         |                0.66s |
+| **Overall**            | **4/4 PASSED** |           **2.727s** |
+
+December 1, 2026 development run: 9/9 source contracts, 5,890 baseline records, 11 foreign key relationships, 1,000 payment lifecycles (896 successful and 104 failed), 16 historical fee groups, 896 settlements, 658 batches, 50 adjustments and 130/130 exception cases validated. No unplanned transaction changes were detected. Report export passed.
+
+Report: `data/generated/validation/data_quality_report.json`. This is a single local run, not a distributed performance benchmark or proof of downstream reconciliation correctness.
+
+See [Data Quality Validation](docs/data_quality_validation.md).
+
+### Planned Pipeline Controls
+
 Data quality controls will include:
 
 - Schema and mandatory field validation.
@@ -584,7 +630,7 @@ Data quality controls will include:
 | Streaming restart                  | Recover without inflated totals   |
 | Historical customer update         | Correct SCD2 version              |
 
-Test execution results will be published after implementation.
+The controlled source exception fixtures have passed local validation. The acceptance tests above remain targets for the downstream pipeline; their execution results will be published after implementation.
 
 ## Streaming Architecture
 
@@ -699,6 +745,9 @@ BankFlow/
 |
 |-- architecture/           # Architecture and data model diagrams
 |-- config/                 # Non-secret configuration
+|   |-- schemas/            # Nine JSON Schema contracts
+|   |-- generator_config.json
+|   `-- exception_config.json
 |-- data/                   # Synthetic samples and test fixtures
 |-- docs/                   # Business and technical documentation
 |-- infrastructure/         # Azure resource configurations
@@ -706,7 +755,12 @@ BankFlow/
 |-- pipelines/              # Azure Data Factory configurations
 |-- reports/                # Power BI reports and screenshots
 |-- sql/                    # Source schemas and SQL scripts
+|   |-- 01_create_schemas.sql
+|   |-- source/              # Four source table DDL scripts
+|   `-- serving/             # Planned serving models
 |-- src/                    # Python and PySpark modules
+|   |-- generators/         # Baseline and exception generators
+|   `-- validation/         # Independent validators and master runner
 |-- streaming/              # Event producer and consumer
 |-- tests/                  # Automated test cases
 |
@@ -723,9 +777,14 @@ The repository structure will evolve as implementation progresses.
 
 ### Prerequisites
 
+For local generation and validation:
+
 - Git
-- Python
+- Python 3.12
 - Visual Studio Code or another development environment
+
+For subsequent cloud and reporting phases (not required for local execution):
+
 - Microsoft Azure account
 - Azure Data Factory
 - ADLS Gen2
@@ -747,28 +806,49 @@ cd BankFlow-Enterprise-Banking-Transaction-Settlement-Reconciliation-Lakehouse-
 
 ### Environment Setup
 
-Python dependencies, environment configuration, source database initialization and execution commands will be documented as the corresponding implementation modules become available.
+From the repository root, using Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+### Generate and Validate Development Data
+
+```powershell
+python src/generators/generate_all.py
+python src/generators/generate_exceptions.py
+python src/validation/run_validation.py
+```
+
+```powershell
+Get-Content data/generated/validation/data_quality_report.json
+```
+
+Generated data and reports are Git-ignored. The master generator currently targets the development profile. Source database initialization and cloud connectivity will be documented after deployment.
 
 Do not use production banking data or commit real credentials.
 
 ## Implementation Roadmap
 
-| Day | Milestone                                          | Status      |
-| --- | -------------------------------------------------- | ----------- |
-| 01  | Architecture, business rules and repository setup  | In Progress |
-| 02  | Source data modeling and synthetic data generation | Planned     |
-| 03  | Azure infrastructure and connectivity              | Planned     |
-| 04  | ADF batch ingestion                                | Planned     |
-| 05  | Incremental loading, watermarks and early CI       | Planned     |
-| 06  | Bronze and Silver data processing                  | Planned     |
-| 07  | Delta MERGE, SCD2 and historical fee rules         | Planned     |
-| 08  | Transaction reconciliation engine                  | Planned     |
-| 09  | Batch reconciliation and Gold data models          | Planned     |
-| 10  | Failure recovery, backfill and idempotency         | Planned     |
-| 11  | Event Hubs producer                                | Planned     |
-| 12  | Spark Structured Streaming                         | Planned     |
-| 13  | Performance optimization and CI/CD                 | Planned     |
-| 14  | Financial reporting and final documentation        | Planned     |
+| Day | Milestone                                         | Status                                                  |
+| --- | ------------------------------------------------- | ------------------------------------------------------- |
+| 01  | Architecture, business rules and repository setup | Completed                                               |
+| 02  | Source modeling, generation and validation        | Local implementation complete; Git finalization pending |
+| 03  | Azure infrastructure and connectivity             | Planned                                                 |
+| 04  | ADF batch ingestion                               | Planned                                                 |
+| 05  | Incremental loading, watermarks and early CI      | Planned                                                 |
+| 06  | Bronze and Silver data processing                 | Planned                                                 |
+| 07  | Delta MERGE, SCD2 and historical fee rules        | Planned                                                 |
+| 08  | Transaction reconciliation engine                 | Planned                                                 |
+| 09  | Batch reconciliation and Gold data models         | Planned                                                 |
+| 10  | Failure recovery, backfill and idempotency        | Planned                                                 |
+| 11  | Event Hubs producer                               | Planned                                                 |
+| 12  | Spark Structured Streaming                        | Planned                                                 |
+| 13  | Performance optimization and CI/CD                | Planned                                                 |
+| 14  | Financial reporting and final documentation       | Planned                                                 |
 
 The primary delivery target is a working batch reconciliation pipeline by Day 10.
 
@@ -850,6 +930,10 @@ The project uses:
 - Simplified payment lifecycle rules.
 - Configurable settlement assumptions.
 - Calendar-day settlement cycles for the prototype.
+- INR-only processing; UTC storage and IST business time.
+- One confirmed settlement per successful baseline payment; partial fixtures currently contain a single incomplete line.
+- Pending adjustments only in the baseline; completed adjustment and general multi-part reconciliation remain planned.
+- Development-scale validation only; integration and production-scale runs remain unverified.
 
 BankFlow is not:
 
@@ -862,20 +946,19 @@ Cloud features depend on subscription eligibility, resource quotas and available
 
 ## Documentation
 
-Detailed documentation will be maintained in the `docs/` directory.
+Available project documentation:
 
-Planned documents:
+- [Business requirements](docs/business_requirements.md)
+- [Payment lifecycle](docs/payment_lifecycle.md)
+- [Solution architecture](docs/architecture.md)
+- [Reconciliation rules](docs/reconciliation_rules.md)
+- [Acceptance tests](docs/acceptance_tests.md)
+- [Source data contracts](docs/source_data_contracts.md)
+- [Synthetic data generation](docs/data_generation.md)
+- [Data quality validation](docs/data_quality_validation.md)
+- [Development log](docs/development_log.md)
 
-- Business requirements
-- Payment lifecycle
-- Solution architecture
-- Reconciliation rules
-- Acceptance tests
-- Data dictionary
-- Development log
-- Recovery runbook
-- Performance benchmark results
-- Infrastructure cost analysis
+Recovery runbook, benchmark results and detailed infrastructure cost analysis will be added during later milestones.
 
 ## Author
 

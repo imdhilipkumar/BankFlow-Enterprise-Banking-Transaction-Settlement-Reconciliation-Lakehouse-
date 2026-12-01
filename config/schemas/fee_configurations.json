@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Fee Configurations",
+  "description": "Historical payment provider fee rules",
+  "type": "object",
+  "properties": {
+    "fee_config_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30
+    },
+    "provider_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "channel": {
+      "type": "string",
+      "enum": ["UPI", "CARD", "NET_BANKING", "WALLET"]
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["INR"]
+    },
+    "fee_type": {
+      "type": "string",
+      "enum": ["PERCENTAGE", "FIXED", "COMBINED"]
+    },
+    "rate_bps": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "fixed_fee_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "min_fee_minor": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "max_fee_minor": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "effective_from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "effective_to": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "fee_config_id",
+    "provider_id",
+    "channel",
+    "currency",
+    "fee_type",
+    "rate_bps",
+    "fixed_fee_minor",
+    "min_fee_minor",
+    "max_fee_minor",
+    "effective_from",
+    "effective_to"
+  ],
+  "additionalProperties": false
+}

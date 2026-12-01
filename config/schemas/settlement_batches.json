@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Settlement Batches",
+  "description": "Provider settlement batch control totals",
+  "type": "object",
+  "properties": {
+    "provider_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "batch_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["INR"]
+    },
+    "settlement_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "declared_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "declared_gross_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "declared_fee_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "declared_net_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_file_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PENDING", "COMPLETED", "FAILED"]
+    }
+  },
+  "required": [
+    "provider_id",
+    "batch_id",
+    "currency",
+    "settlement_date",
+    "declared_count",
+    "declared_gross_minor",
+    "declared_fee_minor",
+    "declared_net_minor",
+    "received_at",
+    "source_file_id",
+    "status"
+  ],
+  "additionalProperties": false
+}

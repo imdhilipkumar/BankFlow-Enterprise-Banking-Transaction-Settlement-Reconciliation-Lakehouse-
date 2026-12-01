@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Customers",
+  "description": "Customer master data contract",
+  "type": "object",
+  "properties": {
+    "customer_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "city": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "kyc_status": {
+      "type": "string",
+      "enum": ["VERIFIED", "PENDING", "REJECTED"]
+    },
+    "customer_status": {
+      "type": "string",
+      "enum": ["ACTIVE", "INACTIVE", "BLOCKED"]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "customer_id",
+    "name",
+    "city",
+    "kyc_status",
+    "customer_status",
+    "created_at",
+    "updated_at"
+  ],
+  "additionalProperties": false
+}

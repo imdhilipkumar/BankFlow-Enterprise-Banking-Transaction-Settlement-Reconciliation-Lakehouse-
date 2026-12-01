@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Transactions",
+  "description": "Banking payment transaction data contract",
+  "type": "object",
+  "properties": {
+    "transaction_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30
+    },
+    "source_account_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "destination_account_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "provider_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "provider_payment_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "amount_minor": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["INR"]
+    },
+    "payment_channel": {
+      "type": "string",
+      "enum": ["UPI", "CARD", "NET_BANKING", "WALLET"]
+    },
+    "initiated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_system": {
+      "type": "string",
+      "enum": ["MOBILE_BANKING", "INTERNET_BANKING", "MERCHANT_GATEWAY"]
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "transaction_id",
+    "source_account_id",
+    "destination_account_id",
+    "provider_id",
+    "provider_payment_ref",
+    "amount_minor",
+    "currency",
+    "payment_channel",
+    "initiated_at",
+    "source_system",
+    "updated_at"
+  ],
+  "additionalProperties": false
+}

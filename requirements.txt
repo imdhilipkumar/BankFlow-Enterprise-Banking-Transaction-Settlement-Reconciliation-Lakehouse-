@@ -17,3 +17,10 @@ pyodbc
 # Testing and code quality
 pytest
 ruff
+
+# Data contract validation
+jsonschema
+
+
+# timezone dependency
+tzdata

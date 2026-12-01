@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Settlements",
+  "description": "Individual payment provider settlement records",
+  "type": "object",
+  "properties": {
+    "provider_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "settlement_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "batch_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "transaction_id": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 30
+    },
+    "provider_payment_ref": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "gross_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "fee_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "net_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9223372036854775807
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["INR"]
+    },
+    "settlement_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "settled_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PENDING", "CONFIRMED", "FAILED"]
+    },
+    "source_file_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    }
+  },
+  "required": [
+    "provider_id",
+    "settlement_id",
+    "batch_id",
+    "transaction_id",
+    "provider_payment_ref",
+    "gross_minor",
+    "fee_minor",
+    "net_minor",
+    "currency",
+    "settlement_date",
+    "settled_at",
+    "status",
+    "source_file_id"
+  ],
+  "anyOf": [
+    {
+      "properties": {
+        "transaction_id": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "properties": {
+        "provider_payment_ref": {
+          "type": "string"
+        }
+      }
+    }
+  ],
+  "if": {
+    "properties": {
+      "status": {
+        "const": "CONFIRMED"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "settled_at": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

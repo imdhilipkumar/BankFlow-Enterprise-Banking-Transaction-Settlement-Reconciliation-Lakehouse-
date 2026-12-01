@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Transaction Adjustments",
+  "description": "Refund, reversal and chargeback data contract",
+  "type": "object",
+  "properties": {
+    "adjustment_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "original_transaction_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30
+    },
+    "type": {
+      "type": "string",
+      "enum": ["REFUND", "REVERSAL", "CHARGEBACK"]
+    },
+    "amount_minor": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807
+    },
+    "adjustment_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PENDING", "COMPLETED", "FAILED"]
+    },
+    "provider_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    }
+  },
+  "required": [
+    "adjustment_id",
+    "original_transaction_id",
+    "type",
+    "amount_minor",
+    "adjustment_time",
+    "status",
+    "provider_ref"
+  ],
+  "additionalProperties": false
+}

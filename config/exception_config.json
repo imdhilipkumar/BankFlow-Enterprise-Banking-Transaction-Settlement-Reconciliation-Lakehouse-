@@ -1,0 +1,21 @@
+{
+  "project_name": "BankFlow",
+  "random_seed": 42,
+  "enabled": true,
+  "active_profile": "development",
+  "baseline_directory": "data/generated",
+  "output_directory": "data/generated/exceptions",
+  "preserve_baseline": true,
+  "reconciliation_as_of": "2026-12-01T00:00:00Z",
+  "exception_counts": {
+    "under_settlement": 20,
+    "over_settlement": 15,
+    "missing_settlement": 20,
+    "duplicate_settlement": 15,
+    "partial_settlement": 20,
+    "late_settlement": 15,
+    "fee_mismatch": 10,
+    "unexpected_settlement": 5,
+    "batch_total_mismatch": 10
+  }
+}

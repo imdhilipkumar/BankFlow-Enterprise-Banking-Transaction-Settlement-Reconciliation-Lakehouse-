@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Accounts",
+  "description": "Bank account master data contract",
+  "type": "object",
+  "properties": {
+    "account_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "customer_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "account_type": {
+      "type": "string",
+      "enum": ["SAVINGS", "CURRENT", "CREDIT_CARD"]
+    },
+    "currency": {
+      "type": "string",
+      "enum": ["INR"]
+    },
+    "account_status": {
+      "type": "string",
+      "enum": ["ACTIVE", "INACTIVE", "BLOCKED", "CLOSED"]
+    },
+    "opened_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "account_id",
+    "customer_id",
+    "account_type",
+    "currency",
+    "account_status",
+    "opened_at",
+    "updated_at"
+  ],
+  "additionalProperties": false
+}

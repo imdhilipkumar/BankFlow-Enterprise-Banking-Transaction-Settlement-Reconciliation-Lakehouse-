@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BankFlow Payment Events",
+  "description": "Payment lifecycle event data contract",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "transaction_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 30
+    },
+    "event_type": {
+      "type": "string",
+      "enum": ["INITIATED", "PROCESSING", "SUCCESS", "FAILED"]
+    },
+    "event_time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "event_sequence": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "producer_timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": ["1.0"]
+    }
+  },
+  "required": [
+    "event_id",
+    "transaction_id",
+    "event_type",
+    "event_time",
+    "event_sequence",
+    "producer_timestamp",
+    "schema_version"
+  ],
+  "additionalProperties": false
+}
