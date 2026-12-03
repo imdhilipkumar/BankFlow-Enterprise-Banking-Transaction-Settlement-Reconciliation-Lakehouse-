@@ -24,6 +24,7 @@
 - [Project Objectives](#project-objectives)
 - [Solution Architecture](#solution-architecture)
 - [Technology Stack](#technology-stack)
+- [Azure Infrastructure and Connectivity](#azure-infrastructure-and-connectivity)
 - [Source Data Model](#source-data-model)
 - [Synthetic Data Generation](#synthetic-data-generation)
 - [Medallion Architecture](#medallion-architecture)
@@ -58,7 +59,7 @@ BankFlow aims to consolidate these datasets into an auditable data platform that
 
 The solution follows a batch-first implementation strategy, with near-real-time streaming capabilities planned as an extension.
 
-> **Project Status (December 1, 2026):** Day 1 and Day 2 local implementation and validation are complete; Day 2 repository finalization is pending. Nine source contracts, 5,890 baseline records and 130 controlled exception cases have been validated. All four validators passed. Azure deployment, ADF ingestion, distributed reconciliation and streaming remain planned. The architecture below represents the target solution.
+> **Project Status (December 3, 2026):** Days 1 and 2 implementation and local validation are complete. Day 3 core Azure infrastructure and connectivity setup is complete, with repository finalization pending. Nine source contracts, 5,890 baseline records and 130 controlled exception cases have been validated. Azure SQL source tables are populated, ADLS source files are staged, and ADF linked services and Key Vault integration are configured. Databricks storage access has been demonstrated; compute availability remains subject to regional capacity and CPU quotas. End-to-end ingestion, distributed reconciliation and streaming remain pending. The architecture below represents the target solution.
 
 ## Business Problem
 
@@ -199,32 +200,81 @@ flowchart TD
 
 ## Technology Stack
 
-| Category               | Technology                 | Intended Responsibility           |
-| ---------------------- | -------------------------- | --------------------------------- |
-| Cloud Platform         | Microsoft Azure            | Cloud infrastructure              |
-| Programming            | Python                     | Data generation and automation    |
-| Query Language         | SQL                        | Data modeling and validation      |
-| Distributed Processing | Apache Spark / PySpark     | Scalable data transformations     |
-| Compute Platform       | Azure Databricks           | Lakehouse processing              |
-| Data Ingestion         | Azure Data Factory         | Batch ingestion and orchestration |
-| Data Storage           | ADLS Gen2                  | Raw and curated data storage      |
-| Table Format           | Delta Lake                 | Transactional table management    |
-| Streaming              | Azure Event Hubs           | Payment event ingestion           |
-| Stream Processing      | Spark Structured Streaming | Incremental event processing      |
-| Serving Database       | Azure SQL Database         | Source and analytics data models  |
-| Visualization          | Power BI                   | Financial reporting               |
-| Security               | Azure Key Vault            | Secret management                 |
-| Access Control         | Managed Identity / RBAC    | Secure resource access            |
-| Testing                | pytest                     | Automated testing                 |
-| Code Quality           | Ruff                       | Python linting                    |
-| Version Control        | Git / GitHub               | Source code management            |
-| Continuous Integration | GitHub Actions             | Automated validation              |
-| DevOps Extension       | Azure DevOps               | Optional pipeline demonstration   |
-| Monitoring             | Azure Monitor              | Operational observability         |
+| Category               | Technology                 | Intended Responsibility             |
+| ---------------------- | -------------------------- | ----------------------------------- |
+| Cloud Platform         | Microsoft Azure            | Cloud infrastructure                |
+| Programming            | Python                     | Data generation and automation      |
+| Simulated Source API   | FastAPI / Uvicorn          | Payment provider reference endpoint |
+| Query Language         | SQL                        | Data modeling and validation        |
+| Distributed Processing | Apache Spark / PySpark     | Scalable data transformations       |
+| Compute Platform       | Azure Databricks           | Lakehouse processing                |
+| Data Ingestion         | Azure Data Factory         | Batch ingestion and orchestration   |
+| Data Storage           | ADLS Gen2                  | Raw and curated data storage        |
+| Table Format           | Delta Lake                 | Transactional table management      |
+| Streaming              | Azure Event Hubs           | Payment event ingestion             |
+| Stream Processing      | Spark Structured Streaming | Incremental event processing        |
+| Serving Database       | Azure SQL Database         | Source and analytics data models    |
+| Visualization          | Power BI                   | Financial reporting                 |
+| Security               | Azure Key Vault            | Secret management                   |
+| Access Control         | Managed Identity / RBAC    | Secure resource access              |
+| Testing                | pytest                     | Automated testing                   |
+| Code Quality           | Ruff                       | Python linting                      |
+| Version Control        | Git / GitHub               | Source code management              |
+| Continuous Integration | GitHub Actions             | Automated validation                |
+| DevOps Extension       | Azure DevOps               | Optional pipeline demonstration     |
+| Monitoring             | Azure Monitor              | Operational observability           |
+
+## Azure Infrastructure and Connectivity
+
+Day 3 established the development cloud environment in Central India.
+
+| Component          | Implementation status                                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Azure SQL Database | Four source tables deployed and populated; source and serving schemas created                                                    |
+| ADLS Gen2          | Dedicated BankFlow container and source/medallion directories configured                                                         |
+| Azure Data Factory | SQL, ADLS, REST and Key Vault linked services configured; end-to-end copy pending                                                |
+| Simulated REST API | Local FastAPI endpoint tested with four fictional providers                                                                      |
+| Azure Databricks   | ADLS directory listing demonstrated; classic compute availability remains unverified                                             |
+| Azure Key Vault    | SQL password secret created; ADF managed identity granted secret-read access; SQL linked service connection tested and published |
+| Cost Management    | Subscription-level monthly budget and email alert thresholds configured                                                          |
+
+### Source Data Readiness
+
+| Source           | Dataset                                 |   Records |
+| ---------------- | --------------------------------------- | --------: |
+| Azure SQL        | customers                               |       100 |
+| Azure SQL        | accounts                                |       150 |
+| Azure SQL        | transactions                            |     1,000 |
+| Azure SQL        | fee_configurations                      |        32 |
+| ADLS source CSV  | settlements (exception fixtures)        |       896 |
+| ADLS source CSV  | settlement_batches (exception fixtures) |       648 |
+| ADLS source JSON | payment_events                          |     3,000 |
+| ADLS source JSON | transaction_adjustments                 |        50 |
+| Local REST API   | payment_providers                       |         4 |
+| **Total**        |                                         | **5,880** |
+
+The four SQL tables contain 1,282 records. The staged development source set uses exception settlement files rather than the clean baseline, explaining the difference from the 5,890 baseline records. Ground truth remains separate from ingestion inputs.
+
+### Storage Layout
+
+```text
+bankflow/
+|-- source/
+|   |-- csv/
+|   `-- json/
+|-- raw/
+|-- bronze/
+|-- silver/
+|-- gold/
+|-- quarantine/
+`-- checkpoints/
+```
+
+The source area simulates external file delivery. ADF will copy source records into raw landing before lakehouse processing. Directory creation and connectivity checks do not establish that production Delta tables or ingestion pipelines are implemented.
 
 ## Source Data Model
 
-The source model contains nine defined and validated banking datasets. Local SQL DDL is prepared for customers, accounts, transactions and fee configurations; deployment to Azure SQL is pending.
+The source model contains nine defined and validated banking datasets. SQL DDL for customers, accounts, transactions and fee configurations has been deployed to Azure SQL and populated with development records.
 
 | Dataset                 | Grain                          | Business Purpose                          |
 | ----------------------- | ------------------------------ | ----------------------------------------- |
@@ -660,7 +710,11 @@ Streaming implementation is subject to Azure resource availability and remaining
 
 ## Security and Governance
 
-The planned security architecture will follow least-privilege access principles.
+The security architecture follows least-privilege access principles as a design goal. Development controls implemented on Day 3 include container-scoped ADF storage access through managed identity, Databricks access connector configuration, and Key Vault-backed SQL authentication. ADF has the Key Vault Secrets User role; the project owner has the Secrets Officer role.
+
+SQL administrator authentication is a temporary development choice. Dedicated least-privilege database identities, tighter network isolation, production secret rotation and full audit monitoring remain future hardening tasks. Dynamic client IP changes may require updating the SQL firewall for local access.
+
+Implemented and planned security controls:
 
 - Azure Key Vault for secret management.
 - Managed identities where supported.
@@ -760,6 +814,7 @@ BankFlow/
 |   `-- serving/             # Planned serving models
 |-- src/                    # Python and PySpark modules
 |   |-- generators/         # Baseline and exception generators
+|   |-- loaders/            # SQL connectivity and source data loading
 |   `-- validation/         # Independent validators and master runner
 |-- streaming/              # Event producer and consumer
 |-- tests/                  # Automated test cases
@@ -827,28 +882,41 @@ python src/validation/run_validation.py
 Get-Content data/generated/validation/data_quality_report.json
 ```
 
-Generated data and reports are Git-ignored. The master generator currently targets the development profile. Source database initialization and cloud connectivity will be documented after deployment.
+Generated data and reports are Git-ignored. The master generator currently targets the development profile. Source database initialization and cloud connectivity were completed for the development environment on Day 3.
+
+### Azure SQL Source Initialization
+
+Create the source and serving schemas and execute the four source DDL scripts in dependency order before loading data. Install Microsoft ODBC Driver 18 for SQL Server and configure a private local `.env` using `.env.example` as the template.
+
+```powershell
+python src/loaders/test_sql_connection.py
+python src/loaders/load_source_data.py
+```
+
+The loader is intended for initial seeding of empty source tables, not recurring ingestion. Do not rerun it against populated tables. ADF uses the Key Vault secret reference for SQL authentication. Local credentials must remain excluded from Git.
+
+The local simulated REST API must be running and reachable by its configured integration runtime when ingestion is tested.
 
 Do not use production banking data or commit real credentials.
 
 ## Implementation Roadmap
 
-| Day | Milestone                                         | Status                                                  |
-| --- | ------------------------------------------------- | ------------------------------------------------------- |
-| 01  | Architecture, business rules and repository setup | Completed                                               |
-| 02  | Source modeling, generation and validation        | Local implementation complete; Git finalization pending |
-| 03  | Azure infrastructure and connectivity             | Planned                                                 |
-| 04  | ADF batch ingestion                               | Planned                                                 |
-| 05  | Incremental loading, watermarks and early CI      | Planned                                                 |
-| 06  | Bronze and Silver data processing                 | Planned                                                 |
-| 07  | Delta MERGE, SCD2 and historical fee rules        | Planned                                                 |
-| 08  | Transaction reconciliation engine                 | Planned                                                 |
-| 09  | Batch reconciliation and Gold data models         | Planned                                                 |
-| 10  | Failure recovery, backfill and idempotency        | Planned                                                 |
-| 11  | Event Hubs producer                               | Planned                                                 |
-| 12  | Spark Structured Streaming                        | Planned                                                 |
-| 13  | Performance optimization and CI/CD                | Planned                                                 |
-| 14  | Financial reporting and final documentation       | Planned                                                 |
+| Day | Milestone                                         | Status                                                                 |
+| --- | ------------------------------------------------- | ---------------------------------------------------------------------- |
+| 01  | Architecture, business rules and repository setup | Completed                                                              |
+| 02  | Source modeling, generation and validation        | Completed (local implementation and validation)                        |
+| 03  | Azure infrastructure and connectivity             | Core setup complete; compute verification and Git finalization pending |
+| 04  | ADF batch ingestion                               | Planned                                                                |
+| 05  | Incremental loading, watermarks and early CI      | Planned                                                                |
+| 06  | Bronze and Silver data processing                 | Planned                                                                |
+| 07  | Delta MERGE, SCD2 and historical fee rules        | Planned                                                                |
+| 08  | Transaction reconciliation engine                 | Planned                                                                |
+| 09  | Batch reconciliation and Gold data models         | Planned                                                                |
+| 10  | Failure recovery, backfill and idempotency        | Planned                                                                |
+| 11  | Event Hubs producer                               | Planned                                                                |
+| 12  | Spark Structured Streaming                        | Planned                                                                |
+| 13  | Performance optimization and CI/CD                | Planned                                                                |
+| 14  | Financial reporting and final documentation       | Planned                                                                |
 
 The primary delivery target is a working batch reconciliation pipeline by Day 10.
 
@@ -894,7 +962,22 @@ No performance improvement is claimed before benchmarking.
 | Contingency              |                       600 |
 | Total Planning Ceiling   |                     5,000 |
 
-These allocations are planning estimates, not current Azure price quotations or actual expenditure.
+These original proposal allocations are planning estimates, not current Azure price quotations or actual expenditure.
+
+### Day 3 Cost Controls (December 3, 2026)
+
+| Metric                              |    Observed value |
+| ----------------------------------- | ----------------: |
+| Remaining Azure trial credits       |     INR 16,922.40 |
+| Trial credit expiry shown in portal | December 17, 2026 |
+| December actual cost displayed      |        INR 241.67 |
+| December forecast displayed         |      INR 3,464.70 |
+| Subscription monthly budget         |         INR 7,000 |
+| Actual-cost alert thresholds        |    50%, 80%, 100% |
+
+The INR 7,000 monitoring budget is distinct from the original INR 5,000 project planning ceiling. Alerts are notifications, not automatic spending limits. The displayed costs and forecast are subscription-level snapshots, not isolated BankFlow costs or guaranteed final charges.
+
+The Databricks-managed NAT gateway and public IP can incur charges even when compute is stopped. Keep compute stopped when idle, retain the configured 10-minute auto-termination setting, and review costs regularly. Do not manually remove managed networking resources while the workspace is needed. The free Azure SQL tier has overage billing disabled in the observed configuration. Classic Databricks compute has a regional capacity/CPU quota warning; use a compatible local Spark fallback if required.
 
 Implementation will prioritize available free credits, local development alternatives and short-lived cloud resources.
 
@@ -942,7 +1025,7 @@ BankFlow is not:
 - A real-time fraud prevention platform.
 - A regulatory-certified financial system.
 
-Cloud features depend on subscription eligibility, resource quotas and available credits.
+Cloud features depend on subscription eligibility, resource quotas and available credits. Day 3 connectivity checks are not proof of end-to-end ingestion or distributed financial correctness. Databricks classic compute startup remains a known risk; Event Hubs, incremental ingestion, production-grade security and monitoring remain pending.
 
 ## Documentation
 
@@ -958,7 +1041,7 @@ Available project documentation:
 - [Data quality validation](docs/data_quality_validation.md)
 - [Development log](docs/development_log.md)
 
-Recovery runbook, benchmark results and detailed infrastructure cost analysis will be added during later milestones.
+Day 3 infrastructure configuration and cost controls are recorded in the development log and the infrastructure section above. Recovery runbook, benchmark results and detailed cost analysis will be added during later milestones.
 
 ## Author
 

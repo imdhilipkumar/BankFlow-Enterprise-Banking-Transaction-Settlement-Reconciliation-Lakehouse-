@@ -24,3 +24,7 @@ jsonschema
 
 # timezone dependency
 tzdata
+
+# REST API simulation
+fastapi
+uvicorn

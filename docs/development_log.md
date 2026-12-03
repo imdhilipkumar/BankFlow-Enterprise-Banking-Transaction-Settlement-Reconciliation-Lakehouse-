@@ -322,3 +322,67 @@ Azure Infrastructure Implementation:
 - Databricks availability and connectivity assessment.
 - Access control and security configuration.
 - Cost management and connectivity testing.
+
+## Day 3 — Azure Infrastructure and Connectivity
+
+**Date:** December 2–3, 2026
+**Status:** Completed — core infrastructure setup
+
+### Completed Activities
+
+- Configured Azure SQL Database connectivity using ODBC Driver 18 and SQLAlchemy.
+- Deployed source and serving database schemas.
+- Loaded 1,282 synthetic records into four Azure SQL source tables.
+- Configured ADLS Gen2 storage and medallion directory structure.
+- Uploaded synthetic CSV and JSON source datasets.
+- Developed and tested the simulated payment provider REST API using FastAPI.
+- Configured Azure Data Factory linked services.
+- Configured Azure Databricks compute and Unity Catalog storage integration.
+- Configured managed identities and Azure RBAC permissions.
+- Created Azure Key Vault and integrated SQL password retrieval with ADF.
+- Reviewed Azure resource consumption and cost forecasts.
+- Configured a monthly budget of INR 7,000 with email alerts at 50%, 80%, and 100%.
+- Documented Azure infrastructure, security configuration, connectivity and cost management.
+
+### Issues and Resolutions
+
+| Issue                                 | Resolution                                                         |
+| ------------------------------------- | ------------------------------------------------------------------ |
+| Dynamic SQL firewall IP               | Updated development firewall rules                                 |
+| SQL linked service connection failure | Retried connectivity and successfully published the linked service |
+| Databricks storage authorization      | Configured required managed identity permissions                   |
+| Credential security                   | Integrated Azure Key Vault                                         |
+| Continuous networking charges         | Reviewed NAT Gateway and public IP expenses                        |
+| Databricks CPU quota warning          | Retained as a potential blocker for future compute sessions        |
+
+### Cost Management
+
+- Remaining Azure credits: INR 16,922.40
+- Credit expiration: December 17, 2026
+- Estimated remaining implementation cost: INR 5,565
+- Monthly budget: INR 7,000
+- Databricks auto-termination: 10 minutes
+
+### Deliverables
+
+- Azure infrastructure configuration.
+- Azure SQL source database and synthetic records.
+- ADLS Gen2 source datasets.
+- Simulated REST API.
+- ADF linked services.
+- Databricks storage integration.
+- Azure Key Vault integration.
+- Azure budget and alert configuration.
+- Azure infrastructure documentation.
+
+### Pending Items
+
+- End-to-end batch ingestion pipelines.
+- Databricks compute availability verification.
+- Incremental watermark implementation.
+- Event Hubs streaming infrastructure.
+- Production-grade security and monitoring.
+
+### Next Phase — Day 4
+
+Implement multi-source batch ingestion pipelines using Azure Data Factory and land source data into the ADLS Gen2 raw layer.
