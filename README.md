@@ -25,6 +25,7 @@
 - [Solution Architecture](#solution-architecture)
 - [Technology Stack](#technology-stack)
 - [Azure Infrastructure and Connectivity](#azure-infrastructure-and-connectivity)
+- [Batch Ingestion Framework](#batch-ingestion-framework)
 - [Source Data Model](#source-data-model)
 - [Synthetic Data Generation](#synthetic-data-generation)
 - [Medallion Architecture](#medallion-architecture)
@@ -59,7 +60,7 @@ BankFlow aims to consolidate these datasets into an auditable data platform that
 
 The solution follows a batch-first implementation strategy, with near-real-time streaming capabilities planned as an extension.
 
-> **Project Status (December 3, 2026):** Days 1 and 2 implementation and local validation are complete. Day 3 core Azure infrastructure and connectivity setup is complete, with repository finalization pending. Nine source contracts, 5,890 baseline records and 130 controlled exception cases have been validated. Azure SQL source tables are populated, ADLS source files are staged, and ADF linked services and Key Vault integration are configured. Databricks storage access has been demonstrated; compute availability remains subject to regional capacity and CPU quotas. End-to-end ingestion, distributed reconciliation and streaming remain pending. The architecture below represents the target solution.
+> **Project Status (December 5, 2026):** Days 1–3 core implementation and Day 4 full-load batch ingestion are complete. Nine source contracts, 5,890 baseline records and 130 controlled exception cases have passed local validation. Four ADF pipelines and six parameterized datasets support SQL, CSV, JSON and REST ingestion. All nine raw datasets landed successfully, with 1,286 SQL/API records and four binary file transfers verified. The expected combined volume is 5,880 records; binary record-level validation remains pending. Day 4 repository finalization is in progress. Databricks compute availability, incremental ingestion, distributed reconciliation and streaming remain pending. The architecture below represents the target solution.
 
 ## Business Problem
 
@@ -232,7 +233,7 @@ Day 3 established the development cloud environment in Central India.
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | Azure SQL Database | Four source tables deployed and populated; source and serving schemas created                                                    |
 | ADLS Gen2          | Dedicated BankFlow container and source/medallion directories configured                                                         |
-| Azure Data Factory | SQL, ADLS, REST and Key Vault linked services configured; end-to-end copy pending                                                |
+| Azure Data Factory | Linked services configured; multi-source batch ingestion and master orchestration verified                                       |
 | Simulated REST API | Local FastAPI endpoint tested with four fictional providers                                                                      |
 | Azure Databricks   | ADLS directory listing demonstrated; classic compute availability remains unverified                                             |
 | Azure Key Vault    | SQL password secret created; ADF managed identity granted secret-read access; SQL linked service connection tested and published |
@@ -270,7 +271,66 @@ bankflow/
 `-- checkpoints/
 ```
 
-The source area simulates external file delivery. ADF will copy source records into raw landing before lakehouse processing. Directory creation and connectivity checks do not establish that production Delta tables or ingestion pipelines are implemented.
+The source area simulates external file delivery. ADF now copies source data into raw landing before lakehouse processing. Production Delta tables and downstream transformations remain pending.
+
+## Batch Ingestion Framework
+
+Day 4 implemented reusable full-load batch ingestion using Azure Data Factory and ADLS Gen2.
+
+| Pipeline           | Responsibility                                              |
+| ------------------ | ----------------------------------------------------------- |
+| `pl_ingest_master` | Parallel orchestration of three independent child pipelines |
+| `pl_ingest_sql`    | Four Azure SQL tables to Parquet                            |
+| `pl_ingest_files`  | Four CSV/JSON files using Binary Copy                       |
+| `pl_ingest_api`    | Payment provider REST API to JSON using self-hosted IR      |
+
+```mermaid
+flowchart TD
+    M[pl_ingest_master] --> S[pl_ingest_sql]
+    M --> F[pl_ingest_files]
+    M --> A[pl_ingest_api]
+    S --> R[ADLS Gen2 Raw]
+    F --> R
+    A --> R
+```
+
+### Engineering Features
+
+- Six reusable parameterized datasets and sequential ForEach activities within child pipelines.
+- Parallel master-child orchestration with Wait on completion enabled.
+- Managed identity for ADLS and Key Vault-backed SQL authentication.
+- Local FastAPI service accessed through the self-hosted integration runtime.
+- Explicit `json()` expressions for array parameters passed by the master pipeline.
+- UTC trigger-date partitioning and unique child pipeline run IDs.
+- Historical raw outputs preserved for traceability and replay.
+
+Raw storage convention:
+
+```text
+raw/<source_type>/<dataset_name>/ingestion_date=YYYY-MM-DD/run_id=<child_run_id>/<filename>
+```
+
+### Verified Ingestion Results
+
+| Metric                                     | Result |
+| ------------------------------------------ | -----: |
+| Successful pipelines (master and children) |    4/4 |
+| Raw datasets landed                        |    9/9 |
+| SQL rows read and copied                   |  1,282 |
+| API rows read and copied                   |      4 |
+| Binary file transfers                      |    4/4 |
+| Expected total records                     |  5,880 |
+| Observed parallel activity span            | 3m 13s |
+| Estimated sequential duration              | 4m 46s |
+| Estimated time reduction                   |  32.5% |
+
+The timing comparison is derived from a single development run, not a controlled benchmark. Binary transfer counts are verified; independent byte/content and record-level checks remain pending.
+
+REST connection and pagination issues were resolved by starting the local API and removing unnecessary pagination. Master array parameter errors were resolved using `json()`. An initial SQL copy failure recovered on retry; its root cause remains unconfirmed.
+
+Repeated full-load runs may land identical business records in separate run folders. Incremental watermarks, file tracking and downstream idempotency remain planned.
+
+See [ADF Batch Ingestion](docs/adf_batch_ingestion.md) for detailed configurations and troubleshooting.
 
 ## Source Data Model
 
@@ -359,12 +419,12 @@ See [Synthetic Data Generation](docs/data_generation.md) for details.
 
 ### Raw Landing
 
-The raw landing area will preserve source files received through Azure Data Factory.
+The implemented raw landing area stores SQL extracts as Parquet, preserves CSV/JSON file inputs using Binary Copy, and stores REST responses as JSON.
 
 Responsibilities:
 
 - Preserve original source files.
-- Organize files by source and ingestion date.
+- Organize files by source, dataset, UTC ingestion date and child pipeline run ID.
 - Maintain replayable ingestion evidence.
 - Support incremental extraction and recovery.
 
@@ -759,7 +819,7 @@ Automated cloud deployment will only be reported as implemented after successful
 
 ## Monitoring and Observability
 
-Pipeline execution will be monitored using audit tables and selective Azure monitoring capabilities.
+ADF Monitor and Copy activity outputs have been used to verify pipeline execution, row counts, file counts and retry recovery. Centralized audit tables and additional Azure monitoring remain planned.
 
 Planned audit attributes:
 
@@ -813,6 +873,7 @@ BankFlow/
 |   |-- source/              # Four source table DDL scripts
 |   `-- serving/             # Planned serving models
 |-- src/                    # Python and PySpark modules
+|   |-- api/                # Local FastAPI source service
 |   |-- generators/         # Baseline and exception generators
 |   |-- loaders/            # SQL connectivity and source data loading
 |   `-- validation/         # Independent validators and master runner
@@ -895,28 +956,38 @@ python src/loaders/load_source_data.py
 
 The loader is intended for initial seeding of empty source tables, not recurring ingestion. Do not rerun it against populated tables. ADF uses the Key Vault secret reference for SQL authentication. Local credentials must remain excluded from Git.
 
-The local simulated REST API must be running and reachable by its configured integration runtime when ingestion is tested.
+### Run Batch Ingestion
+
+Start the local simulated REST API from the repository root:
+
+```powershell
+python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Ensure the self-hosted integration runtime is online and the SQL and staged file sources are ready. In ADF Studio, run `pl_ingest_master` and inspect the child pipeline outputs in Monitor. Verify the corresponding raw run folders in ADLS Gen2.
+
+The current master pipeline performs full-load ingestion. Repeated runs create new raw snapshots; incremental extraction and duplicate prevention remain pending. ADF configuration export to the repository is pending Day 4 finalization.
 
 Do not use production banking data or commit real credentials.
 
 ## Implementation Roadmap
 
-| Day | Milestone                                         | Status                                                                 |
-| --- | ------------------------------------------------- | ---------------------------------------------------------------------- |
-| 01  | Architecture, business rules and repository setup | Completed                                                              |
-| 02  | Source modeling, generation and validation        | Completed (local implementation and validation)                        |
-| 03  | Azure infrastructure and connectivity             | Core setup complete; compute verification and Git finalization pending |
-| 04  | ADF batch ingestion                               | Planned                                                                |
-| 05  | Incremental loading, watermarks and early CI      | Planned                                                                |
-| 06  | Bronze and Silver data processing                 | Planned                                                                |
-| 07  | Delta MERGE, SCD2 and historical fee rules        | Planned                                                                |
-| 08  | Transaction reconciliation engine                 | Planned                                                                |
-| 09  | Batch reconciliation and Gold data models         | Planned                                                                |
-| 10  | Failure recovery, backfill and idempotency        | Planned                                                                |
-| 11  | Event Hubs producer                               | Planned                                                                |
-| 12  | Spark Structured Streaming                        | Planned                                                                |
-| 13  | Performance optimization and CI/CD                | Planned                                                                |
-| 14  | Financial reporting and final documentation       | Planned                                                                |
+| Day | Milestone                                         | Status                                                       |
+| --- | ------------------------------------------------- | ------------------------------------------------------------ |
+| 01  | Architecture, business rules and repository setup | Completed                                                    |
+| 02  | Source modeling, generation and validation        | Completed (local implementation and validation)              |
+| 03  | Azure infrastructure and connectivity             | Core setup complete; Databricks compute verification pending |
+| 04  | ADF batch ingestion                               | Implemented and verified; Git finalization pending           |
+| 05  | Incremental loading, watermarks and early CI      | Planned                                                      |
+| 06  | Bronze and Silver data processing                 | Planned                                                      |
+| 07  | Delta MERGE, SCD2 and historical fee rules        | Planned                                                      |
+| 08  | Transaction reconciliation engine                 | Planned                                                      |
+| 09  | Batch reconciliation and Gold data models         | Planned                                                      |
+| 10  | Failure recovery, backfill and idempotency        | Planned                                                      |
+| 11  | Event Hubs producer                               | Planned                                                      |
+| 12  | Spark Structured Streaming                        | Planned                                                      |
+| 13  | Performance optimization and CI/CD                | Planned                                                      |
+| 14  | Financial reporting and final documentation       | Planned                                                      |
 
 The primary delivery target is a working batch reconciliation pipeline by Day 10.
 
@@ -947,7 +1018,7 @@ Planned benchmark volumes:
 
 Runtime, throughput, shuffle metrics and compute consumption will be measured during implementation.
 
-No performance improvement is claimed before benchmarking.
+Day 4 orchestration showed an estimated 32.5% time reduction versus the sum of child activity durations. This is not a controlled benchmark; distributed processing performance remains unverified.
 
 ### Infrastructure Cost Planning
 
@@ -1025,7 +1096,7 @@ BankFlow is not:
 - A real-time fraud prevention platform.
 - A regulatory-certified financial system.
 
-Cloud features depend on subscription eligibility, resource quotas and available credits. Day 3 connectivity checks are not proof of end-to-end ingestion or distributed financial correctness. Databricks classic compute startup remains a known risk; Event Hubs, incremental ingestion, production-grade security and monitoring remain pending.
+Cloud features depend on subscription eligibility, resource quotas and available credits. Day 4 source-to-raw batch ingestion is verified, but binary record-level validation and distributed financial correctness remain unverified. Databricks classic compute startup remains a known risk; Event Hubs, incremental ingestion, production-grade security and monitoring remain pending.
 
 ## Documentation
 
@@ -1039,9 +1110,11 @@ Available project documentation:
 - [Source data contracts](docs/source_data_contracts.md)
 - [Synthetic data generation](docs/data_generation.md)
 - [Data quality validation](docs/data_quality_validation.md)
+- [Azure infrastructure](docs/azure_infrastructure.md)
+- [ADF batch ingestion](docs/adf_batch_ingestion.md)
 - [Development log](docs/development_log.md)
 
-Day 3 infrastructure configuration and cost controls are recorded in the development log and the infrastructure section above. Recovery runbook, benchmark results and detailed cost analysis will be added during later milestones.
+Day 3 infrastructure and cost controls and Day 4 ingestion configuration and results are recorded in the linked documentation and development log. Recovery runbook, benchmark results and detailed cost analysis will be added during later milestones.
 
 ## Author
 

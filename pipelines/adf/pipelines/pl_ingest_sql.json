@@ -1,0 +1,105 @@
+{
+  "name": "pl_ingest_sql",
+  "properties": {
+    "description": "Reusable batch ingestion pipeline to extract Azure SQL source tables into the BankFlow ADLS Gen2 raw layer in Parquet format.",
+    "activities": [
+      {
+        "name": "fe_sql_tables",
+        "type": "ForEach",
+        "dependsOn": [],
+        "userProperties": [],
+        "typeProperties": {
+          "items": {
+            "value": "@pipeline().parameters.p_table_list",
+            "type": "Expression"
+          },
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "copy_sql_to_raw",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:10:00",
+                "retry": 2,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "source": {
+                  "type": "AzureSqlSource",
+                  "queryTimeout": "02:00:00",
+                  "partitionOption": "None"
+                },
+                "sink": {
+                  "type": "ParquetSink",
+                  "storeSettings": {
+                    "type": "AzureBlobFSWriteSettings"
+                  },
+                  "formatSettings": {
+                    "type": "ParquetWriteSettings"
+                  }
+                },
+                "enableStaging": false,
+                "translator": {
+                  "type": "TabularTranslator",
+                  "typeConversion": true,
+                  "typeConversionSettings": {
+                    "allowDataTruncation": true,
+                    "treatBooleanAsNumber": false
+                  }
+                }
+              },
+              "inputs": [
+                {
+                  "referenceName": "ds_azuresql_source",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "p_schema_name": {
+                      "value": "@pipeline().parameters.p_schema_name",
+                      "type": "Expression"
+                    },
+                    "p_table_name": {
+                      "value": "@item()",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "ds_adls_parquet_sink",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "p_directory": "@concat('raw/sql/',item(),'/ingestion_date=',formatDateTime(pipeline().TriggerTime,'yyyy-MM-dd'),'/run_id=',pipeline().RunId)",
+                    "p_file_name": "@concat(item(),'.parquet')"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "parameters": {
+      "p_schema_name": {
+        "type": "string",
+        "defaultValue": "source"
+      },
+      "p_table_list": {
+        "type": "array",
+        "defaultValue": [
+          "customers",
+          "accounts",
+          "transactions",
+          "fee_configurations"
+        ]
+      }
+    },
+    "annotations": [],
+    "lastPublishTime": "2026-12-04T10:50:56Z"
+  },
+  "type": "Microsoft.DataFactory/factories/pipelines"
+}

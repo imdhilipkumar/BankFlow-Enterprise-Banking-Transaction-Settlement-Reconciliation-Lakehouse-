@@ -1,0 +1,77 @@
+{
+  "name": "pl_ingest_master",
+  "properties": {
+    "description": "Orchestrate multi-source batch ingestion from Azure SQL Database, CSV, JSON and REST API into the BankFlow raw layer.",
+    "activities": [
+      {
+        "name": "exec_ingest_sql",
+        "description": "Execute Azure SQL source ingestion pipeline.",
+        "type": "ExecutePipeline",
+        "dependsOn": [],
+        "policy": {
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_ingest_sql",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "p_schema_name": "source",
+            "p_table_list": {
+              "value": "@json('[\"customers\",\"accounts\",\"transactions\",\"fee_configurations\"]')",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "exec_ingest_files",
+        "type": "ExecutePipeline",
+        "dependsOn": [],
+        "policy": {
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_ingest_files",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "p_file_list": {
+              "value": "@json('[{\"directory\":\"source/csv\",\"file_name\":\"settlements.csv\"},{\"directory\":\"source/csv\",\"file_name\":\"settlement_batches.csv\"},{\"directory\":\"source/json\",\"file_name\":\"payment_events.json\"},{\"directory\":\"source/json\",\"file_name\":\"transaction_adjustments.json\"}]')",
+              "type": "Expression"
+            }
+          }
+        }
+      },
+      {
+        "name": "exec_ingest_api",
+        "type": "ExecutePipeline",
+        "dependsOn": [],
+        "policy": {
+          "secureInput": false
+        },
+        "userProperties": [],
+        "typeProperties": {
+          "pipeline": {
+            "referenceName": "pl_ingest_api",
+            "type": "PipelineReference"
+          },
+          "waitOnCompletion": true,
+          "parameters": {
+            "p_api_list": {
+              "value": "@json('[{\"relative_url\":\"payment-providers\",\"dataset_name\":\"payment_providers\"}]')",
+              "type": "Expression"
+            }
+          }
+        }
+      }
+    ],
+    "annotations": []
+  }
+}

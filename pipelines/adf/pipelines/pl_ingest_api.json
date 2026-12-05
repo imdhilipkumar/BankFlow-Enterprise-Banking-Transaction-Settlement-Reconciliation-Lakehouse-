@@ -1,0 +1,99 @@
+{
+  "name": "pl_ingest_api",
+  "properties": {
+    "description": "Reusable batch ingestion pipeline to extract REST API responses into the BankFlow ADLS Gen2 raw layer in JSON format.",
+    "activities": [
+      {
+        "name": "fe_api_endpoints",
+        "type": "ForEach",
+        "dependsOn": [],
+        "userProperties": [],
+        "typeProperties": {
+          "items": {
+            "value": "@pipeline().parameters.p_api_list",
+            "type": "Expression"
+          },
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "copy_api_to_raw",
+              "description": "Extract REST API responses and store them in the ADLS Gen2 raw layer in JSON format.",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.00:20:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "source": {
+                  "type": "RestSource",
+                  "httpRequestTimeout": "00:01:40",
+                  "requestInterval": "00.00:00:00.010",
+                  "requestMethod": "GET"
+                },
+                "sink": {
+                  "type": "JsonSink",
+                  "storeSettings": {
+                    "type": "AzureBlobFSWriteSettings"
+                  },
+                  "formatSettings": {
+                    "type": "JsonWriteSettings",
+                    "filePattern": "arrayOfObjects"
+                  }
+                },
+                "enableStaging": false
+              },
+              "inputs": [
+                {
+                  "referenceName": "ds_rest_api_source",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "p_relative_url": {
+                      "value": "@item().relative_url",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "ds_adls_json_sink",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "p_directory": {
+                      "value": "@concat('raw/api/',item().dataset_name,'/ingestion_date=',formatDateTime(pipeline().TriggerTime,'yyyy-MM-dd'),'/run_id=',pipeline().RunId)",
+                      "type": "Expression"
+                    },
+                    "p_file_name": {
+                      "value": "@concat(item().dataset_name,'.json')",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "parameters": {
+      "p_api_list": {
+        "type": "array",
+        "defaultValue": [
+          {
+            "relative_url": "payment-providers",
+            "dataset_name": "payment_providers",
+            "file_name": "payment_providers.json"
+          }
+        ]
+      }
+    },
+    "annotations": [],
+    "lastPublishTime": "2026-12-04T20:12:55Z"
+  },
+  "type": "Microsoft.DataFactory/factories/pipelines"
+}

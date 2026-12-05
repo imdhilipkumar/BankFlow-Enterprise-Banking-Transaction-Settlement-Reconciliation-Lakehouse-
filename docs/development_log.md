@@ -386,3 +386,110 @@ Azure Infrastructure Implementation:
 ### Next Phase — Day 4
 
 Implement multi-source batch ingestion pipelines using Azure Data Factory and land source data into the ADLS Gen2 raw layer.
+
+## Day 4 — Multi-Source Batch Ingestion and Orchestration
+
+**Implementation dates:** December 4–5, 2026
+
+**Status:** Implementation completed; documentation and version control in progress.
+
+### Objectives
+
+- Implement reusable and parameterized ADF ingestion pipelines.
+- Ingest data from Azure SQL Database, CSV, JSON and REST API sources.
+- Preserve ingestion history in the ADLS Gen2 raw layer.
+- Implement centralized master-child pipeline orchestration.
+- Verify ingestion execution and output metrics.
+
+### Completed Tasks
+
+- Created six parameterized ADF datasets.
+- Implemented `pl_ingest_sql` for four Azure SQL source tables.
+- Implemented `pl_ingest_files` for CSV and JSON source files.
+- Implemented `pl_ingest_api` for REST API ingestion.
+- Configured date-based and run-level raw storage organization.
+- Implemented `pl_ingest_master` using Execute Pipeline activities.
+- Enabled parallel execution of independent child pipelines.
+- Validated and published ADF configurations.
+- Successfully executed the master ingestion pipeline.
+- Verified all nine raw-layer dataset files.
+- Verified SQL and REST API record counts.
+- Verified binary file transfer counts.
+- Created `docs/adf_batch_ingestion.md`.
+
+### Execution Results
+
+| Metric                             |               Result |
+| ---------------------------------- | -------------------: |
+| Child pipelines succeeded          |                  3/3 |
+| Master pipeline succeeded          |                  Yes |
+| Raw datasets landed                |                  9/9 |
+| SQL records copied                 |                1,282 |
+| REST API records copied            |                    4 |
+| Binary files copied                |                    4 |
+| Expected total records             |                5,880 |
+| Parallel execution duration        | Approximately 3m 13s |
+| Estimated sequential duration      |               4m 46s |
+| Estimated execution time reduction |                32.5% |
+
+### Issues Encountered and Resolved
+
+| Issue                                         | Resolution                                                                             |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| REST API connection refused                   | Started the local FastAPI server and verified endpoint connectivity.                   |
+| REST API timeout and repeated records         | Removed the unnecessary pagination rule.                                               |
+| Master pipeline parameter type mismatch       | Used explicit `json()` expressions to pass valid array parameters.                     |
+| SQL connection failure during initial attempt | Configured retry successfully recovered the ingestion. Root cause remains unconfirmed. |
+
+### Engineering Decisions
+
+- Used Parquet for SQL source ingestion to support efficient analytical processing.
+- Used Binary datasets for CSV and JSON ingestion to preserve source file contents.
+- Used a local FastAPI service to simulate an external payment provider API.
+- Implemented master-child orchestration for centralized execution and monitoring.
+- Used parallel execution for independent ingestion pipelines.
+- Used UTC pipeline trigger dates for technical storage partitioning.
+- Preserved historical ingestion outputs using unique child pipeline run IDs.
+- Avoided starting Databricks compute during batch ingestion to minimize resource consumption.
+
+### Skills Practiced
+
+- Azure Data Factory
+- Linked services and parameterized datasets
+- Copy Data activity
+- ForEach activity
+- Execute Pipeline activity
+- ADF dynamic expressions
+- JSON parameter handling
+- REST API ingestion
+- Self-hosted Integration Runtime
+- Parallel pipeline orchestration
+- Pipeline monitoring and troubleshooting
+- ADLS Gen2 raw layer organization
+
+### Known Limitations
+
+- SQL ingestion currently uses full-load extraction.
+- Repeated pipeline executions can land identical source records.
+- Incremental watermark management is pending.
+- File-processing checkpoints are pending.
+- Centralized ingestion auditing is pending.
+- Binary file record counts and content integrity require downstream validation.
+- Local API availability depends on the development machine.
+
+### Deliverables
+
+- Four published ADF pipelines.
+- Six reusable ADF datasets.
+- Nine successfully landed raw datasets.
+- Verified master pipeline execution.
+- Batch ingestion architecture and troubleshooting documentation.
+
+### Next Stage — Day 5
+
+- Implement incremental SQL ingestion.
+- Create watermark control tables.
+- Configure lower and upper watermark boundaries.
+- Implement safe watermark advancement.
+- Introduce file-processing tracking and idempotency controls.
+- Implement automated testing and GitHub Actions integration.
