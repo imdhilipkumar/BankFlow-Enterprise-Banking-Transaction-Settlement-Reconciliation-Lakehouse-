@@ -4,11 +4,9 @@
 import json
 import subprocess
 import sys
-
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,7 +84,7 @@ def main():
 
     start_time = perf_counter()
 
-    started_at = datetime.now(timezone.utc).isoformat()
+    started_at = datetime.now(UTC).isoformat()
 
     results = []
 
@@ -119,7 +117,7 @@ def main():
         "project_name": "BankFlow",
         "started_at": started_at,
         "completed_at": datetime.now(
-            timezone.utc
+            UTC
         ).isoformat(),
         "total_validators": len(results),
         "passed_validators": passed,

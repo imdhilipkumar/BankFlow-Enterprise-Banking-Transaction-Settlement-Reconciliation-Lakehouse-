@@ -1,0 +1,44 @@
+name: BankFlow CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  data-quality:
+    name: Code Quality and Data Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Run Ruff code quality checks
+        run: python -m ruff check src tests
+
+      - name: Run automated tests
+        run: python -m pytest tests -v
+
+      - name: Generate synthetic banking data
+        run: python src/generators/generate_all.py
+
+      - name: Run master data quality validation
+        run: python src/validation/run_validation.py

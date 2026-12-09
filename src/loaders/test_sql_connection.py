@@ -1,11 +1,9 @@
-
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
-
 
 # Project root directory
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -64,7 +62,8 @@ def test_connection():
             print(f"ODBC driver        : {os.getenv('AZURE_SQL_DRIVER')}")
             print("Connection status  : SUCCESS")
 
-    except Exception as error:
+    # CLI boundary: report failures and exit with a non-zero status.
+    except Exception as error:  # noqa: BLE001
         print("Connection status  : FAILED")
         print(f"Error type         : {type(error).__name__}")
 

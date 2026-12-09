@@ -2,15 +2,13 @@
 
 import csv
 import json
-
 from collections import defaultdict
-from datetime import datetime, timedelta, time, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from jsonschema import Draft202012Validator, FormatChecker
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -21,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 def parse_timestamp(value):
     return datetime.fromisoformat(
-        value.replace("Z", "+00:00")
+        value
     )
 
 
@@ -182,7 +180,7 @@ def calculate_fee(gross_minor, fee_rule):
     # Round to the nearest paise.
     fee_minor = int(
         fee.quantize(
-            Decimal("1"),
+            Decimal(1),
             rounding=ROUND_HALF_UP,
         )
     )
@@ -257,7 +255,7 @@ def calculate_settlement_deadline(success_time, provider):
 
     # Convert the final deadline back to UTC.
     deadline_utc = deadline_local.astimezone(
-        timezone.utc
+        UTC
     )
 
     return deadline_utc

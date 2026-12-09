@@ -5,8 +5,8 @@ import random
 from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = PROJECT_ROOT / 'config/exception_config.json'
@@ -43,7 +43,7 @@ def load_baseline_datasets(config):
 
 
 def parse_timestamp(value):
-    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+    return datetime.fromisoformat(value)
 
 
 def select_transactions(config, datasets):
@@ -294,13 +294,13 @@ def calculate_batch_totals(rows):
         if len(dates) != 1 or len(files) != 1:
             raise ValueError('Inconsistent batch metadata.')
         received = max(parse_timestamp(r['settled_at']) for r in records) + timedelta(minutes=15)
-        batches.append(dict(provider_id=provider, batch_id=batch, currency=currency,
-                            settlement_date=dates.pop(), declared_count=len(records),
-                            declared_gross_minor=sum(int(r['gross_minor']) for r in records),
-                            declared_fee_minor=sum(int(r['fee_minor']) for r in records),
-                            declared_net_minor=sum(int(r['net_minor']) for r in records),
-                            received_at=received.isoformat().replace('+00:00', 'Z'),
-                            source_file_id=files.pop(), status='COMPLETED'))
+        batches.append({'provider_id': provider, 'batch_id': batch, 'currency': currency,
+                            'settlement_date': dates.pop(), 'declared_count': len(records),
+                            'declared_gross_minor': sum(int(r['gross_minor']) for r in records),
+                            'declared_fee_minor': sum(int(r['fee_minor']) for r in records),
+                            'declared_net_minor': sum(int(r['net_minor']) for r in records),
+                            'received_at': received.isoformat().replace('+00:00', 'Z'),
+                            'source_file_id': files.pop(), 'status': 'COMPLETED'})
     return batches
 
 
@@ -320,12 +320,12 @@ def inject_batch_exceptions(config, rows):
         b['declared_net_minor'] -= difference
         # Change gross too, so header arithmetic remains internally consistent.
         b['declared_gross_minor'] -= difference
-        results.append(dict(exception_type='batch_total_mismatch', provider_id=b['provider_id'],
-                            batch_id=b['batch_id'], currency=b['currency'],
-                            calculated_net_minor=actual, declared_net_minor=b['declared_net_minor'],
-                            difference_minor=difference, expected_status='BATCH_TOTAL_MISMATCH',
-                            reconciliation_as_of=max(parse_timestamp(config['reconciliation_as_of']),
-                                                     parse_timestamp(b['received_at'])).isoformat().replace('+00:00', 'Z')))
+        results.append({'exception_type': 'batch_total_mismatch', 'provider_id': b['provider_id'],
+                            'batch_id': b['batch_id'], 'currency': b['currency'],
+                            'calculated_net_minor': actual, 'declared_net_minor': b['declared_net_minor'],
+                            'difference_minor': difference, 'expected_status': 'BATCH_TOTAL_MISMATCH',
+                            'reconciliation_as_of': max(parse_timestamp(config['reconciliation_as_of']),
+                                                     parse_timestamp(b['received_at'])).isoformat().replace('+00:00', 'Z')})
     return batches, results
 
 

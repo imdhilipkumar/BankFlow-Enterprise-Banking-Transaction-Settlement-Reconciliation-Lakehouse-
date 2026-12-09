@@ -4,19 +4,17 @@
 import csv
 import json
 import random
-
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def parse_timestamp(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def format_timestamp(value):
@@ -32,11 +30,11 @@ def generate_transactions(config, accounts, providers):
 
     start_date = datetime.fromisoformat(
         config["date_range"]["start_date"]
-    ).replace(tzinfo=timezone.utc)
+    ).replace(tzinfo=UTC)
 
     end_date = datetime.fromisoformat(
         config["date_range"]["end_date"]
-    ).replace(tzinfo=timezone.utc) + timedelta(days=1)
+    ).replace(tzinfo=UTC) + timedelta(days=1)
 
     active_accounts = [
         account

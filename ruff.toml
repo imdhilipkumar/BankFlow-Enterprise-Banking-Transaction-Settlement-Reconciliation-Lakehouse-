@@ -1,0 +1,17 @@
+# BankFlow - Python Code Quality Configuration
+
+target-version = "py312"
+line-length = 88
+
+[lint]
+extend-select = [
+    "I",
+    "UP017",
+    "FURB157",
+    "FURB162",
+    "C408",
+    "SIM102",
+    "RUF007",
+    "RUF059",
+    "BLE001",
+]

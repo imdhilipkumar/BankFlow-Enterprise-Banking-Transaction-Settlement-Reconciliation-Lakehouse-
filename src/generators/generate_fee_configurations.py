@@ -2,12 +2,12 @@
 """Generate historical payment provider fee configurations for BankFlow."""
 
 import csv
+import itertools
 import json
-from pathlib import Path
 from collections import defaultdict
+from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -120,14 +120,15 @@ def validate_fee_configurations(fee_configurations, providers, schema):
         minimum = fee["min_fee_minor"]
         maximum = fee["max_fee_minor"]
 
-        if minimum is not None and maximum is not None:
-            if minimum > maximum:
-                raise ValueError("Minimum fee exceeds maximum fee.")
+        if minimum is not None and maximum is not None and minimum > maximum:
+            raise ValueError("Minimum fee exceeds maximum fee.")
 
         # Validate individual effective periods.
-        if fee["effective_to"] is not None:
-            if fee["effective_to"] <= fee["effective_from"]:
-                raise ValueError("Invalid historical effective period.")
+        if (
+            fee["effective_to"] is not None
+            and fee["effective_to"] <= fee["effective_from"]
+        ):
+            raise ValueError("Invalid historical effective period.")
 
         # Group historical versions by business key.
         key = (
@@ -146,7 +147,7 @@ def validate_fee_configurations(fee_configurations, providers, schema):
         if len(versions) != 2:
             raise ValueError(f"Expected two historical versions: {key}")
 
-        for previous, current in zip(versions, versions[1:]):
+        for previous, current in itertools.pairwise(versions):
 
             if previous["effective_to"] != current["effective_from"]:
                 raise ValueError(f"Historical gap or overlap: {key}")

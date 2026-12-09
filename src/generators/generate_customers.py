@@ -4,12 +4,11 @@
 import csv
 import json
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from faker import Faker
 from jsonschema import Draft202012Validator, FormatChecker
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -27,11 +26,11 @@ def generate_customers(config):
 
     start_date = datetime.fromisoformat(
         config["date_range"]["start_date"]
-    ).replace(tzinfo=timezone.utc)
+    ).replace(tzinfo=UTC)
 
     end_date = datetime.fromisoformat(
         config["date_range"]["end_date"]
-    ).replace(tzinfo=timezone.utc) + timedelta(days=1)
+    ).replace(tzinfo=UTC) + timedelta(days=1)
 
     cities = [
         "Chennai",
@@ -52,13 +51,13 @@ def generate_customers(config):
         created_at = fake.date_time_between_dates(
             datetime_start=start_date - timedelta(days=730),
             datetime_end=start_date,
-            tzinfo=timezone.utc,
+            tzinfo=UTC,
         )
 
         updated_at = fake.date_time_between_dates(
             datetime_start=created_at,
             datetime_end=end_date - timedelta(seconds=1),
-            tzinfo=timezone.utc,
+            tzinfo=UTC,
         )
 
         customer = {

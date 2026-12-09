@@ -2,14 +2,13 @@
 import csv
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
+from jsonschema import Draft202012Validator, FormatChecker
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
-from jsonschema import Draft202012Validator, FormatChecker
-
 
 # ==================================================
 # Project configuration
@@ -144,12 +143,12 @@ def read_dataset(dataset_name):
                     == "date-time"
                 ):
                     timestamp = datetime.fromisoformat(
-                        value.replace("Z", "+00:00")
+                        value
                     )
 
                     record[column] = (
                         timestamp
-                        .astimezone(timezone.utc)
+                        .astimezone(UTC)
                         .replace(tzinfo=None)
                     )
 
@@ -303,7 +302,8 @@ def main():
         print("Data loading status  : SUCCESS")
         print("=" * 60)
 
-    except Exception as error:
+    # CLI boundary: report failures and exit with a non-zero status.
+    except Exception as error:  # noqa: BLE001
 
         print("-" * 60)
         print("Data loading status : FAILED")

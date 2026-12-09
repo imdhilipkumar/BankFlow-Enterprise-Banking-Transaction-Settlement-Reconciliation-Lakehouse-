@@ -2,20 +2,20 @@
 """Independent financial and temporal validation for BankFlow."""
 
 from collections import defaultdict
-from datetime import datetime, timedelta, time, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import UTC, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from zoneinfo import ZoneInfo
 
 from validate_datasets import (
     CONFIG_PATH,
-    load_json,
     load_datasets,
+    load_json,
 )
 
 
 def parse_timestamp(value):
     return datetime.fromisoformat(
-        value.replace("Z", "+00:00")
+        value
     )
 
 
@@ -276,7 +276,7 @@ def calculate_expected_fee(gross_minor, rule):
 
     result = int(
         fee.quantize(
-            Decimal("1"),
+            Decimal(1),
             rounding=ROUND_HALF_UP,
         )
     )
@@ -322,7 +322,7 @@ def calculate_expected_deadline(success_time, provider):
         tzinfo=business_timezone,
     )
 
-    return local_deadline.astimezone(timezone.utc)
+    return local_deadline.astimezone(UTC)
 
 
 def validate_settlements(
@@ -629,7 +629,7 @@ def main():
     print("\nBankFlow - Financial and Temporal Validation")
     print("=" * 60)
 
-    successful, failed = validate_payment_lifecycle(
+    successful, _failed = validate_payment_lifecycle(
         datasets
     )
 

@@ -3,10 +3,9 @@
 
 import csv
 import json
-
 from pathlib import Path
-from jsonschema import Draft202012Validator, FormatChecker
 
+from jsonschema import Draft202012Validator, FormatChecker
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 

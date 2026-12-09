@@ -1,4 +1,4 @@
-﻿# BankFlow - Initial Python Dependencies
+﻿# BankFlow - Python Dependencies
 
 # Synthetic data generation
 faker
@@ -15,14 +15,13 @@ sqlalchemy
 pyodbc
 
 # Testing and code quality
-pytest
-ruff
+pytest==9.2.0
+ruff==0.17.6
 
 # Data contract validation
-jsonschema
+jsonschema[format]
 
-
-# timezone dependency
+# Timezone dependency
 tzdata
 
 # REST API simulation

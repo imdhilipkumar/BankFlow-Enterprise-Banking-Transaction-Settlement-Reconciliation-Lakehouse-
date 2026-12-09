@@ -3,7 +3,6 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
-
 # Project configuration
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 

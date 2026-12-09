@@ -2,21 +2,20 @@
 """Generate synthetic payment lifecycle events for BankFlow."""
 
 import csv
+import itertools
 import json
 import random
-
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def parse_timestamp(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def format_timestamp(value):
@@ -201,7 +200,7 @@ def validate_payment_events(payment_events, transactions, schema):
             )
 
         # Validate chronological event and producer ordering.
-        for previous, current in zip(events, events[1:]):
+        for previous, current in itertools.pairwise(events):
 
             if parse_timestamp(current["event_time"]) <= parse_timestamp(
                 previous["event_time"]

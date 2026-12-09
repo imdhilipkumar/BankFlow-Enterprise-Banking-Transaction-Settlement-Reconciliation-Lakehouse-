@@ -21,7 +21,7 @@ def load_csv(path):
 
 
 def parse_timestamp(value):
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return datetime.fromisoformat(value)
 
 
 def generate_transaction_adjustments(config, transactions, events, settlements):
