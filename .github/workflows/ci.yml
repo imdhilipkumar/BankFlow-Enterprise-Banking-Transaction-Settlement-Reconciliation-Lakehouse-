@@ -40,5 +40,8 @@ jobs:
       - name: Generate synthetic banking data
         run: python src/generators/generate_all.py
 
+      - name: Generate exception datasets
+        run: python src/generators/generate_exceptions.py
+
       - name: Run master data quality validation
         run: python src/validation/run_validation.py
