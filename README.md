@@ -14,6 +14,7 @@
 ![Domain](https://img.shields.io/badge/Domain-BFSI%20%7C%20FinTech-blue)
 ![Architecture](https://img.shields.io/badge/Architecture-Lakehouse-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
+[![BankFlow CI](https://github.com/imdhilipkumar/BankFlow-Enterprise-Banking-Transaction-Settlement-Reconciliation-Lakehouse-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/imdhilipkumar/BankFlow-Enterprise-Banking-Transaction-Settlement-Reconciliation-Lakehouse-/actions/workflows/ci.yml)
 
 ---
 
@@ -60,7 +61,7 @@ BankFlow aims to consolidate these datasets into an auditable data platform that
 
 The solution follows a batch-first implementation strategy, with near-real-time streaming capabilities planned as an extension.
 
-> **Project Status (December 5, 2026):** Days 1–3 core implementation and Day 4 full-load batch ingestion are complete. Nine source contracts, 5,890 baseline records and 130 controlled exception cases have passed local validation. Four ADF pipelines and six parameterized datasets support SQL, CSV, JSON and REST ingestion. All nine raw datasets landed successfully, with 1,286 SQL/API records and four binary file transfers verified. The expected combined volume is 5,880 records; binary record-level validation remains pending. Day 4 repository finalization is in progress. Databricks compute availability, incremental ingestion, distributed reconciliation and streaming remain pending. The architecture below represents the target solution.
+> **Project Status (December 9, 2026):** Days 1–4 core implementation and full-load batch ingestion are complete. Day 5 incremental SQL ingestion for three source tables, idempotent ingestion for four CSV/JSON files, failure recovery and automated CI have been implemented and verified. Nineteen Pytest tests, all four data quality validators, 5,890 baseline records and 130 controlled exception cases passed validation; Ruff reports no issues. GitHub Actions CI passed in 31 seconds (commit `582a7c3`). Day 4 verified 1,286 SQL/API records and four binary transfers across nine raw datasets; the expected source volume was 5,880 records, with binary record-level verification still pending. Databricks compute availability, distributed reconciliation, streaming and cloud deployment automation remain pending. The architecture below represents the target solution.
 
 ## Business Problem
 
@@ -328,7 +329,7 @@ The timing comparison is derived from a single development run, not a controlled
 
 REST connection and pagination issues were resolved by starting the local API and removing unnecessary pagination. Master array parameter errors were resolved using `json()`. An initial SQL copy failure recovered on retry; its root cause remains unconfirmed.
 
-Repeated full-load runs may land identical business records in separate run folders. Incremental watermarks, file tracking and downstream idempotency remain planned.
+Repeated full-load SQL/API runs may land identical business records in separate run folders. Day 5 introduced a separate incremental SQL pipeline and upgraded the file ingestion pipeline with file-level idempotency. The master still uses the full-load SQL child; record-level deduplication in downstream Delta tables remains planned. Historical run-based raw outputs are retained.
 
 See [ADF Batch Ingestion](docs/adf_batch_ingestion.md) for detailed configurations and troubleshooting.
 
@@ -424,7 +425,7 @@ The implemented raw landing area stores SQL extracts as Parquet, preserves CSV/J
 Responsibilities:
 
 - Preserve original source files.
-- Organize files by source, dataset, UTC ingestion date and child pipeline run ID.
+- Organize SQL/API snapshots by source, dataset, UTC ingestion date and child pipeline run ID; newly registered CSV/JSON files use a stable first-registration date and file ID.
 - Maintain replayable ingestion evidence.
 - Support incremental extraction and recovery.
 
@@ -592,29 +593,79 @@ Financial amounts will never be modified simply to force reconciliation agreemen
 
 ## Incremental Data Processing
 
-BankFlow will implement watermark-based incremental ingestion.
+Day 5 implemented and tested watermark-based SQL ingestion and file-level idempotency in Azure Data Factory.
+
+### Watermark-Based SQL Ingestion
+
+The `pl_ingest_sql_incremental` pipeline processes `customers`, `accounts` and `transactions` sequentially using `control.ingestion_watermark`. The source maximum timestamp is captured as the upper boundary before copying changed rows. New or updated records are selected using:
+
+```sql
+updated_at > lower_watermark
+AND updated_at <= upper_watermark
+```
 
 ```mermaid
 flowchart LR
     A["Read Previous Watermark"] --> B["Capture Upper Watermark"]
-    B --> C["Extract Changed Records"]
-    C --> D["Land Data Durably"]
-    D --> E{"Landing Successful?"}
+    B --> C{"New Data?"}
+    C -->|Yes| D["Copy Changed Records"]
+    C -->|No| H["Skip Copy"]
+    D --> E{"Copy Successful?"}
     E -->|Yes| F["Commit Watermark"]
     E -->|No| G["Retain Previous Watermark"]
-    G --> H["Retry Safely"]
-    H --> C
 ```
 
-The incremental design will include:
+- The stored watermark advances only after a successful copy, through a guarded SQL stored procedure.
+- Timestamp precision is preserved to milliseconds using consistent SQL and ADF parameter handling.
+- Incremental extracts land as Parquet in `raw/sql_incremental/<table>/ingestion_date=YYYY-MM-DD/run_id=<run_id>/`.
+- A failed copy leaves its previous watermark unchanged; the next successful execution can recover the interval.
 
-- Stable upper watermark boundaries.
-- Extraction of new and updated records.
-- Tie-breaker or overlap handling for identical timestamps.
-- Watermark advancement only after successful durable landing.
-- Idempotent downstream processing.
-- Explicit CDC or tombstone handling for source deletions.
-- Date-range backfill support.
+| Verification                     | Result                                                  |
+| -------------------------------- | ------------------------------------------------------- |
+| Initial load                     | 1,250 rows                                              |
+| Rerun without changes            | Copy skipped                                            |
+| Incremental update               | 5 changed rows (2 customers, 2 accounts, 1 transaction) |
+| Intentional failure              | Watermark preserved                                     |
+| Recovery and timestamp precision | Passed                                                  |
+
+### File-Level Idempotency and Recovery
+
+The upgraded `pl_ingest_files` pipeline processes four configured CSV/JSON datasets. A unique source path is registered in `control.file_ingestion_log`; SQL stored procedures claim eligible files and record the final status, attempts, destination path and errors.
+
+```mermaid
+flowchart TD
+    A["Register File"] --> B["Attempt Atomic Claim"]
+    B --> C{"Should Process?"}
+    C -->|No| D["Skip File"]
+    C -->|Yes| E["Copy to Raw"]
+    E -->|Success| F["Mark SUCCEEDED"]
+    E -->|Failure| G["Mark FAILED"]
+    G --> H["Fail Run; Retry on Next Run"]
+```
+
+The procedures are `control.usp_register_file`, `control.usp_start_file_processing` and `control.usp_finish_file_processing`. Newly registered files use a deterministic destination:
+
+```text
+raw/<format>/<dataset>/ingestion_date=YYYY-MM-DD/file_id=<file_id>/<filename>
+```
+
+The first-registration date and file ID remain stable across retries. The four previously ingested source files were registered with their existing historical destinations and skipped on rerun.
+
+| Recovery test    | Outcome                                              |
+| ---------------- | ---------------------------------------------------- |
+| Attempt 1        | FAILED: missing ingestion-date output property       |
+| Attempt 2        | FAILED: source file unavailable                      |
+| Attempt 3        | SUCCEEDED: file uploaded and copied                  |
+| Subsequent rerun | Copy skipped; file ID 8 and attempt count 3 retained |
+
+### Design Boundaries
+
+- Source paths are assumed immutable; changed files should arrive under new unique paths.
+- Interrupted or stuck `IN_PROGRESS` records require controlled operational recovery.
+- SQL timestamp ties arriving after a boundary, late-arriving updates, source deletions, date-range backfill and downstream record-level deduplication require additional handling.
+- Raw landing is not a guarantee of exactly-once business-record processing.
+
+See [Incremental Ingestion and Idempotency](docs/incremental-ingestion.md) for implementation details and test evidence.
 
 ## Historical Data Modeling
 
@@ -699,6 +750,8 @@ Four independent validators read exported datasets and check structural, relatio
 December 1, 2026 development run: 9/9 source contracts, 5,890 baseline records, 11 foreign key relationships, 1,000 payment lifecycles (896 successful and 104 failed), 16 historical fee groups, 896 settlements, 658 batches, 50 adjustments and 130/130 exception cases validated. No unplanned transaction changes were detected. Report export passed.
 
 Report: `data/generated/validation/data_quality_report.json`. This is a single local run, not a distributed performance benchmark or proof of downstream reconciliation correctness.
+
+Day 5 regression validation confirmed 19/19 automated Pytest tests, all four validators, 5,890 baseline records and 130 controlled exception scenarios. Ruff reported zero issues and CI subsequently passed on a clean GitHub-hosted runner.
 
 See [Data Quality Validation](docs/data_quality_validation.md).
 
@@ -790,36 +843,49 @@ Azure credentials, access keys, SAS tokens and connection strings must never be 
 
 ## DataOps and CI/CD
 
-GitHub Actions will serve as the primary continuous integration platform.
+GitHub Actions is the implemented continuous integration platform. The workflow runs automatically on pushes and pull requests and supports manual execution. It uses Python 3.12 on a GitHub-hosted runner without Azure credentials.
 
 ```mermaid
 flowchart LR
-    A["Code Changes"] --> B["Git Commit"]
-    B --> C["GitHub Push / Pull Request"]
-    C --> D["GitHub Actions"]
-    D --> E["Ruff Linting"]
-    D --> F["pytest"]
-    E --> G{"Validation Passed?"}
-    F --> G
-    G -->|Yes| H["Ready for Review"]
+    A["Push / Pull Request"] --> B["GitHub Actions"]
+    B --> C["Install Dependencies"]
+    C --> D["Ruff and Pytest"]
+    D --> E["Generate Baseline and Exceptions"]
+    E --> F["Run Four Data Quality Validators"]
+    F --> G{"All Checks Passed?"}
+    G -->|Yes| H["CI Passed"]
     G -->|No| I["Fix and Retest"]
 ```
 
-Planned engineering practices:
+| Engineering validation           |     Verified result |
+| -------------------------------- | ------------------: |
+| SQL incremental source tables    |                   3 |
+| CSV/JSON file ingestion datasets |                   4 |
+| Baseline banking datasets        |                   9 |
+| Baseline records validated       |               5,890 |
+| Exception scenarios validated    |                 130 |
+| Pytest automated tests           |        19/19 passed |
+| Data quality validators          |          4/4 passed |
+| Ruff linting issues              |                   0 |
+| GitHub Actions CI                | Passed (31 seconds) |
 
-- Modular Python and PySpark code.
-- Automated unit and integration tests.
-- Code quality validation using Ruff.
-- Git-based version control.
-- Reproducible dependency management.
-- Documented pipeline configurations.
-- Optional Azure DevOps pipeline demonstration.
+The workflow explicitly generates exception datasets before master validation so that a clean runner does not depend on files previously created on a developer's computer. The initial CI failure was resolved by adding the missing generation step; the second run passed (commit `582a7c3`).
 
-Automated cloud deployment will only be reported as implemented after successful validation.
+Implemented engineering practices:
+
+- Automated schema-definition, positive and negative transaction tests using Pytest.
+- Versioned Ruff configuration in `ruff.toml` and pinned Pytest/Ruff versions.
+- Baseline, relational, financial and exception validation with non-zero exit codes on failure.
+- Git-based version control and documented ingestion configurations.
+- Secret-free local and CI validation; generated datasets remain Git-ignored.
+
+Planned extensions include broader integration tests, automated cloud deployment, PySpark testing and an optional Azure DevOps pipeline demonstration. The current CI workflow does not deploy Azure resources or execute live ADF integration tests.
+
+See [CI workflow](.github/workflows/ci.yml), [automated tests](tests/) and [Incremental Ingestion and Idempotency](docs/incremental-ingestion.md).
 
 ## Monitoring and Observability
 
-ADF Monitor and Copy activity outputs have been used to verify pipeline execution, row counts, file counts and retry recovery. Centralized audit tables and additional Azure monitoring remain planned.
+ADF Monitor and Copy activity outputs have been used to verify pipeline execution, row counts, file counts and retry recovery. Day 5 added SQL watermark and file-ingestion control tables to preserve processing state, attempts and error details. A centralized cross-pipeline audit framework and additional Azure monitoring remain planned.
 
 Planned audit attributes:
 
@@ -855,7 +921,7 @@ Operational monitoring will cover:
 BankFlow/
 |
 |-- .github/
-|   `-- workflows/          # GitHub Actions
+|   `-- workflows/          # GitHub Actions CI (ci.yml)
 |
 |-- architecture/           # Architecture and data model diagrams
 |-- config/                 # Non-secret configuration
@@ -867,10 +933,15 @@ BankFlow/
 |-- infrastructure/         # Azure resource configurations
 |-- notebooks/              # Databricks notebooks
 |-- pipelines/              # Azure Data Factory configurations
+|   `-- adf/
+|       |-- datasets/
+|       |-- linkedServices/
+|       `-- pipelines/      # Full-load and incremental pipeline definitions
 |-- reports/                # Power BI reports and screenshots
 |-- sql/                    # Source schemas and SQL scripts
 |   |-- 01_create_schemas.sql
 |   |-- source/              # Four source table DDL scripts
+|   |-- control/             # Watermarks and file ingestion control SQL
 |   `-- serving/             # Planned serving models
 |-- src/                    # Python and PySpark modules
 |   |-- api/                # Local FastAPI source service
@@ -878,12 +949,13 @@ BankFlow/
 |   |-- loaders/            # SQL connectivity and source data loading
 |   `-- validation/         # Independent validators and master runner
 |-- streaming/              # Event producer and consumer
-|-- tests/                  # Automated test cases
+|-- tests/                  # Pytest data contracts and recovery test fixture
 |
 |-- .env.example            # Environment variable template
 |-- .gitignore              # Git exclusion rules
 |-- LICENSE                 # MIT License
 |-- requirements.txt        # Python dependencies
+|-- ruff.toml                # Python linting configuration
 `-- README.md               # Project documentation
 ```
 
@@ -943,6 +1015,13 @@ python src/validation/run_validation.py
 Get-Content data/generated/validation/data_quality_report.json
 ```
 
+To run the automated code and contract checks locally:
+
+```powershell
+python -m ruff check src tests
+python -m pytest tests -v
+```
+
 Generated data and reports are Git-ignored. The master generator currently targets the development profile. Source database initialization and cloud connectivity were completed for the development environment on Day 3.
 
 ### Azure SQL Source Initialization
@@ -966,7 +1045,7 @@ python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 
 Ensure the self-hosted integration runtime is online and the SQL and staged file sources are ready. In ADF Studio, run `pl_ingest_master` and inspect the child pipeline outputs in Monitor. Verify the corresponding raw run folders in ADLS Gen2.
 
-The current master pipeline performs full-load ingestion. Repeated runs create new raw snapshots; incremental extraction and duplicate prevention remain pending. ADF configuration export to the repository is pending Day 4 finalization.
+The existing master pipeline continues to invoke the full-load SQL and API children; the file child now skips previously successful immutable source paths. To run incremental SQL ingestion, execute `pl_ingest_sql_incremental` separately. Initialize the watermark and file-ingestion controls using the [SQL control scripts](sql/control/) before first use. Review ADF definitions in [pipelines/adf/pipelines/](pipelines/adf/pipelines/) and configure the required linked services and datasets for the target environment.
 
 Do not use production banking data or commit real credentials.
 
@@ -977,13 +1056,13 @@ Do not use production banking data or commit real credentials.
 | 01  | Architecture, business rules and repository setup | Completed                                                    |
 | 02  | Source modeling, generation and validation        | Completed (local implementation and validation)              |
 | 03  | Azure infrastructure and connectivity             | Core setup complete; Databricks compute verification pending |
-| 04  | ADF batch ingestion                               | Implemented and verified; Git finalization pending           |
-| 05  | Incremental loading, watermarks and early CI      | Planned                                                      |
+| 04  | ADF batch ingestion                               | Implemented and verified                                     |
+| 05  | Incremental loading, watermarks and early CI      | Implemented and verified; CI passed                          |
 | 06  | Bronze and Silver data processing                 | Planned                                                      |
 | 07  | Delta MERGE, SCD2 and historical fee rules        | Planned                                                      |
 | 08  | Transaction reconciliation engine                 | Planned                                                      |
 | 09  | Batch reconciliation and Gold data models         | Planned                                                      |
-| 10  | Failure recovery, backfill and idempotency        | Planned                                                      |
+| 10  | Failure recovery, backfill and idempotency        | Advanced recovery and downstream idempotency planned         |
 | 11  | Event Hubs producer                               | Planned                                                      |
 | 12  | Spark Structured Streaming                        | Planned                                                      |
 | 13  | Performance optimization and CI/CD                | Planned                                                      |
@@ -1096,7 +1175,7 @@ BankFlow is not:
 - A real-time fraud prevention platform.
 - A regulatory-certified financial system.
 
-Cloud features depend on subscription eligibility, resource quotas and available credits. Day 4 source-to-raw batch ingestion is verified, but binary record-level validation and distributed financial correctness remain unverified. Databricks classic compute startup remains a known risk; Event Hubs, incremental ingestion, production-grade security and monitoring remain pending.
+Cloud features depend on subscription eligibility, resource quotas and available credits. Day 4 source-to-raw batch ingestion and Day 5 incremental SQL/file ingestion have been verified at development scale. Binary record-level verification, downstream deduplication, distributed financial correctness, automated cloud deployment and production-scale performance remain unverified. Databricks classic compute startup remains a known risk; Event Hubs, production-grade security and centralized monitoring remain pending.
 
 ## Documentation
 
@@ -1112,9 +1191,13 @@ Available project documentation:
 - [Data quality validation](docs/data_quality_validation.md)
 - [Azure infrastructure](docs/azure_infrastructure.md)
 - [ADF batch ingestion](docs/adf_batch_ingestion.md)
+- [Incremental ingestion and idempotency](docs/incremental-ingestion.md)
+- [SQL control scripts](sql/control/)
+- [ADF pipeline definitions](pipelines/adf/pipelines/)
+- [GitHub Actions CI](.github/workflows/ci.yml)
 - [Development log](docs/development_log.md)
 
-Day 3 infrastructure and cost controls and Day 4 ingestion configuration and results are recorded in the linked documentation and development log. Recovery runbook, benchmark results and detailed cost analysis will be added during later milestones.
+Day 3 infrastructure and cost controls, Day 4 ingestion configuration and Day 5 incremental processing, file recovery and CI results are recorded in the linked documentation. A detailed recovery runbook, benchmark results and cost analysis will be added during later milestones.
 
 ## Author
 

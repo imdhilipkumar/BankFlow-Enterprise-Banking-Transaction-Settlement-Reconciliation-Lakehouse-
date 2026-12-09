@@ -1,0 +1,272 @@
+{
+  "name": "pl_ingest_sql_incremental",
+  "properties": {
+    "description": "Incremental ingestion of Azure SQL source tables into ADLS Gen2 using watermark-based extraction.",
+    "activities": [
+      {
+        "name": "fe_incremental_tables",
+        "type": "ForEach",
+        "dependsOn": [],
+        "userProperties": [],
+        "typeProperties": {
+          "items": {
+            "value": "@pipeline().parameters.p_table_list",
+            "type": "Expression"
+          },
+          "isSequential": true,
+          "activities": [
+            {
+              "name": "lkp_lower_watermark",
+              "type": "Lookup",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "source": {
+                  "type": "AzureSqlSource",
+                  "sqlReaderQuery": {
+                    "value": "@concat('SELECT CONVERT(VARCHAR(23), last_watermark, 126) AS lower_watermark FROM control.ingestion_watermark WHERE source_schema = ''', pipeline().parameters.p_schema_name, ''' AND source_table = ''', item(), ''' AND is_active = 1')",
+                    "type": "Expression"
+                  },
+                  "queryTimeout": "02:00:00",
+                  "partitionOption": "None"
+                },
+                "dataset": {
+                  "referenceName": "ds_azuresql_source",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "p_schema_name": "control",
+                    "p_table_name": {
+                      "value": "ingestion_watermark",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "lkp_upper_watermark",
+              "type": "Lookup",
+              "dependsOn": [
+                {
+                  "activity": "lkp_lower_watermark",
+                  "dependencyConditions": ["Succeeded"]
+                }
+              ],
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureOutput": false,
+                "secureInput": false
+              },
+              "userProperties": [],
+              "typeProperties": {
+                "source": {
+                  "type": "AzureSqlSource",
+                  "sqlReaderQuery": {
+                    "value": "@concat('SELECT CONVERT(VARCHAR(23), MAX(updated_at), 126) AS upper_watermark FROM [', pipeline().parameters.p_schema_name, '].[', item(), ']')",
+                    "type": "Expression"
+                  },
+                  "queryTimeout": "02:00:00",
+                  "partitionOption": "None"
+                },
+                "dataset": {
+                  "referenceName": "ds_azuresql_source",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "p_schema_name": {
+                      "value": "@pipeline().parameters.p_schema_name",
+                      "type": "Expression"
+                    },
+                    "p_table_name": {
+                      "value": "@item()",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "if_new_data_available",
+              "description": "Check whether the upper watermark is greater than the lower watermark before incremental ingestion.",
+              "type": "IfCondition",
+              "dependsOn": [
+                {
+                  "activity": "lkp_upper_watermark",
+                  "dependencyConditions": ["Succeeded"]
+                }
+              ],
+              "userProperties": [],
+              "typeProperties": {
+                "expression": {
+                  "value": "@greater(\n    ticks(\n        coalesce(\n            activity('lkp_upper_watermark').output.firstRow.upper_watermark,\n            activity('lkp_lower_watermark').output.firstRow.lower_watermark\n        )\n    ),\n    ticks(\n        activity('lkp_lower_watermark').output.firstRow.lower_watermark\n    )\n)",
+                  "type": "Expression"
+                },
+                "ifTrueActivities": [
+                  {
+                    "name": "copy_sql_incremental_to_raw",
+                    "description": "Extract new and updated SQL records within the watermark range and store them in ADLS Gen2.",
+                    "type": "Copy",
+                    "dependsOn": [],
+                    "policy": {
+                      "timeout": "0.00:30:00",
+                      "retry": 2,
+                      "retryIntervalInSeconds": 60,
+                      "secureOutput": false,
+                      "secureInput": false
+                    },
+                    "userProperties": [],
+                    "typeProperties": {
+                      "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": {
+                          "value": "@concat(\n    'SELECT * FROM [',\n    pipeline().parameters.p_schema_name,\n    '].[',\n    item(),\n    '] WHERE updated_at > CAST(''',\n    activity('lkp_lower_watermark').output.firstRow.lower_watermark,\n    ''' AS DATETIME2(3)) AND updated_at <= CAST(''',\n    activity('lkp_upper_watermark').output.firstRow.upper_watermark,\n    ''' AS DATETIME2(3))'\n)",
+                          "type": "Expression"
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                      },
+                      "sink": {
+                        "type": "ParquetSink",
+                        "storeSettings": {
+                          "type": "AzureBlobFSWriteSettings"
+                        },
+                        "formatSettings": {
+                          "type": "ParquetWriteSettings"
+                        }
+                      },
+                      "enableStaging": false,
+                      "translator": {
+                        "type": "TabularTranslator",
+                        "typeConversion": true,
+                        "typeConversionSettings": {
+                          "allowDataTruncation": true,
+                          "treatBooleanAsNumber": false
+                        }
+                      }
+                    },
+                    "inputs": [
+                      {
+                        "referenceName": "ds_azuresql_source",
+                        "type": "DatasetReference",
+                        "parameters": {
+                          "p_schema_name": {
+                            "value": "@pipeline().parameters.p_schema_name",
+                            "type": "Expression"
+                          },
+                          "p_table_name": {
+                            "value": "@item()",
+                            "type": "Expression"
+                          }
+                        }
+                      }
+                    ],
+                    "outputs": [
+                      {
+                        "referenceName": "ds_adls_parquet_sink",
+                        "type": "DatasetReference",
+                        "parameters": {
+                          "p_directory": {
+                            "value": "@concat('raw/sql_incremental/',item(),'/ingestion_date=',formatDateTime(pipeline().TriggerTime,'yyyy-MM-dd'),'/run_id=',pipeline().RunId)",
+                            "type": "Expression"
+                          },
+                          "p_file_name": {
+                            "value": "@concat(item(),'.parquet')",
+                            "type": "Expression"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "sp_update_watermark",
+                    "type": "SqlServerStoredProcedure",
+                    "dependsOn": [
+                      {
+                        "activity": "copy_sql_incremental_to_raw",
+                        "dependencyConditions": ["Succeeded"]
+                      }
+                    ],
+                    "policy": {
+                      "timeout": "0.00:10:00",
+                      "retry": 2,
+                      "retryIntervalInSeconds": 30,
+                      "secureOutput": false,
+                      "secureInput": false
+                    },
+                    "userProperties": [],
+                    "typeProperties": {
+                      "storedProcedureName": "[control].[usp_update_watermark]",
+                      "storedProcedureParameters": {
+                        "lower_watermark": {
+                          "value": {
+                            "value": "@replace(activity('lkp_lower_watermark').output.firstRow.lower_watermark,'Z','')",
+                            "type": "Expression"
+                          },
+                          "type": "String"
+                        },
+                        "pipeline_run_id": {
+                          "value": {
+                            "value": "@pipeline().RunId",
+                            "type": "Expression"
+                          },
+                          "type": "String"
+                        },
+                        "source_schema": {
+                          "value": {
+                            "value": "@pipeline().parameters.p_schema_name",
+                            "type": "Expression"
+                          },
+                          "type": "String"
+                        },
+                        "source_table": {
+                          "value": {
+                            "value": "@item()",
+                            "type": "Expression"
+                          },
+                          "type": "String"
+                        },
+                        "upper_watermark": {
+                          "value": {
+                            "value": "@replace(activity('lkp_upper_watermark').output.firstRow.upper_watermark,'Z','')",
+                            "type": "Expression"
+                          },
+                          "type": "String"
+                        }
+                      }
+                    },
+                    "linkedServiceName": {
+                      "referenceName": "AzureSqlDatabase1",
+                      "type": "LinkedServiceReference"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "concurrency": 1,
+    "parameters": {
+      "p_schema_name": {
+        "type": "string",
+        "defaultValue": "source"
+      },
+      "p_table_list": {
+        "type": "array",
+        "defaultValue": ["customers", "accounts", "transactions"]
+      }
+    },
+    "annotations": [],
+    "lastPublishTime": "2026-12-08T08:39:02Z"
+  },
+  "type": "Microsoft.DataFactory/factories/pipelines"
+}
