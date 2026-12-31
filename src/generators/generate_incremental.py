@@ -3,8 +3,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from jsonschema import validate
 import generate_settlements as settlement
+from jsonschema import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "generated"
