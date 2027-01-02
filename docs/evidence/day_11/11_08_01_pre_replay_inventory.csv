@@ -1,0 +1,34 @@
+layer,full_table_name,table_id,delta_version,last_operation,row_count,batch_id,capture_started_utc
+audit,dk_databricks_hub.bankflow_audit.pipeline_execution_log,222b1e5b-87fa-41f5-8ff1-48a388452123,58,UPDATE,28,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.accounts,f93c38ae-c0a0-40a9-9bcf-0a4cdf46c591,1,WRITE,153,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.customers,f159966c-f58d-4937-9cb5-72adc98894fd,1,WRITE,103,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.fee_configurations,42934151-7e36-4930-b43d-a881f03501e9,0,CREATE TABLE AS SELECT,32,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.payment_events,bd42635b-9566-4d0e-b6ea-145fd2da4084,1,WRITE,3030,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.payment_providers,43328d02-27c8-405d-8486-56fcdf8912f5,0,CREATE TABLE AS SELECT,4,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.settlement_batches,dc30761d-6a8c-4075-97d4-463a6d8a20ba,1,WRITE,649,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.settlements,b8ca5f82-92ae-4ab9-999c-c5f4b51e0499,1,WRITE,897,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.transaction_adjustments,b946f0fc-f908-485a-9b20-b61973bca69d,1,WRITE,51,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+bronze,dk_databricks_hub.bankflow_bronze.transactions,baded84c-82e8-4cda-bb6e-99676fd0e136,1,WRITE,1015,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.agg_daily_reconciliation,0729606e-c484-4e25-8cfa-3b902ee7322a,1,MERGE,319,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.agg_exception_summary,02229880-19e3-45fd-8b3f-ebb4e7e5ff10,1,MERGE,32,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.agg_payment_channel_performance,882628fa-f7af-46dd-a312-05548018ae37,2,OPTIMIZE,8,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.agg_provider_performance,b6d1a0a5-597b-41d4-b588-d3a41d18aded,2,OPTIMIZE,8,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.dim_account,700adeac-11df-4bc1-891e-376772eedf99,1,MERGE,153,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.dim_customer,fc3e1b7e-5b8d-4364-b7c9-94219c635a17,1,MERGE,103,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.dim_date,188cf58e-0300-4281-92b3-c57421ce94da,0,CREATE TABLE AS SELECT,1096,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.dim_payment_channel,4ac10228-7736-42b0-ad27-a41407c7cf49,0,CREATE TABLE AS SELECT,4,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.dim_payment_provider,26364973-d00e-45b5-a2ed-de35fe6e04b1,0,CREATE TABLE AS SELECT,4,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.fact_reconciliation_exception,1cf805f7-3795-44a9-a1a4-1ba9caa060c0,1,MERGE,131,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.fact_settlement_batch_reconciliation,d79921ca-66a0-4453-84e0-5c99cec9bfb8,1,MERGE,649,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.fact_transaction_adjustment,6dd5d1dc-71c3-4458-9ba1-73c0aa0f8b66,1,MERGE,50,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+gold,dk_databricks_hub.bankflow_gold.fact_transaction_reconciliation,b7c18308-3354-4953-bb9e-c67c7455e50e,1,MERGE,1010,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.accounts,cfbe34ad-b66b-4508-b5d2-ce4f1467fd9e,2,MERGE,153,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.customer_history,3db18017-526f-4557-bf8e-994983a1cf81,3,MERGE,103,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.customers,8faae751-c693-4f29-9e2b-2cc782e58be7,2,MERGE,102,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.fee_configurations,278be805-32a0-46e2-a2b8-6f520318a2f4,1,MERGE,32,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.payment_events,fdcb2153-c537-4952-8680-62dca2fc0011,2,MERGE,3030,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.payment_providers,8d77d65f-ec70-491c-8435-3c95e07862e7,1,MERGE,4,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.settlement_batches,4e686cbe-6344-4b7a-b3c6-c80525577096,2,MERGE,649,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.settlements,a85fb15e-d851-4452-8844-71f6f737a7ac,2,MERGE,882,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.transaction_adjustments,b8e870d1-da18-483f-9b85-98403871a39c,2,MERGE,50,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
+silver,dk_databricks_hub.bankflow_silver.transactions,129835e8-62d9-4650-ac30-457d2fb7fdc0,2,MERGE,1010,bankflow-2026-12-30-INCREMENTAL_001,2027-01-02T10:03:51.420995+00:00
